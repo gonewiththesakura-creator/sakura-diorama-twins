@@ -46,8 +46,8 @@ function validateDioramaBundle(repoRoot: string, bundleCaps: DossierCaps): void 
     worldCount += (content.match(/\bmakeWorld\s*\(\s*\{/g) ?? []).length;
     diffCount += (content.match(/\bdiffAnchor\s*\(/g) ?? []).length;
   }
-  if (worldCount !== 12 || diffCount !== 84) {
-    throw new Error(`Expected 12 diorama worlds and 84 differences, found ${worldCount} worlds and ${diffCount} diffs`);
+  if (worldCount !== 16 || diffCount !== 176) {
+    throw new Error(`Expected 16 diorama worlds and 176 differences, found ${worldCount} worlds and ${diffCount} diffs`);
   }
 
   const shotsDir = join(repoRoot, 'screenshots');

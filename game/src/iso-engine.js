@@ -1,35 +1,52 @@
-// 2.5D Sunlit Isometric Diorama Engine & Overlay Renderer
+// 2.5D Rotating Sunlit Isometric Diorama Engine, Painter's Sorter & Overlays
 
 export const LOGICAL_W = 560;
 export const LOGICAL_H = 440;
-export const BUFFER_SCALE = 2.25;
+export const BUFFER_SCALE = 2.5;
+export const GRID_SIZE = 12;
+export const COMPASS = ['NE', 'SE', 'SW', 'NW'];
 
-export function createProjector(ox, oy, scale = 18) {
+export function createProjector(ox = 280, oy = 108, scale = 22.6) {
   const cos30 = 0.866;
-  const sin30 = 0.5;
   return {
-    ox,
-    oy,
-    s: scale,
+    ox, oy, s: scale,
     p(wx, wy, wz = 0) {
-      return {
-        x: ox + (wx - wy) * cos30 * scale,
-        y: oy + (wx + wy) * sin30 * scale - wz * scale,
-      };
+      return { x: ox + (wx - wy) * cos30 * scale, y: oy + (wx + wy) * 0.5 * scale - wz * scale };
     },
   };
 }
 
+export function rotPoint(wx, wy, rot, size = GRID_SIZE) {
+  const r = ((rot % 4) + 4) % 4;
+  if (r === 1) return { x: wy, y: size - wx };
+  if (r === 2) return { x: size - wx, y: size - wy };
+  if (r === 3) return { x: size - wy, y: wx };
+  return { x: wx, y: wy };
+}
+
+export function rotBox(x, y, dx, dy, rot, size = GRID_SIZE) {
+  const a = rotPoint(x, y, rot, size);
+  const b = rotPoint(x + dx, y + dy, rot, size);
+  return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), dx: Math.abs(b.x - a.x), dy: Math.abs(b.y - a.y) };
+}
+
+export function rotFace(dir, rot) {
+  const vecs = { S: [0, 1], E: [1, 0], N: [0, -1], W: [-1, 0] };
+  let [vx, vy] = vecs[dir] || [0, 1];
+  for (let i = 0; i < ((rot % 4) + 4) % 4; i++) [vx, vy] = [vy, -vx];
+  return vy === 1 ? 'left' : vx === 1 ? 'right' : null;
+}
+
+export const rotAxis = (axis, rot) => (rot % 2 === 1 ? (axis === 'x' ? 'y' : 'x') : axis);
+
 export function diffAnchor(P, wx, wy, wz, r, id, label, category) {
   const pt = P.p(wx, wy, wz);
-  return {
-    id,
-    x: Math.round(pt.x * 10) / 10,
-    y: Math.round(pt.y * 10) / 10,
-    r,
-    label,
-    category,
-  };
+  return { id, wx, wy, wz, x: Math.round(pt.x * 10) / 10, y: Math.round(pt.y * 10) / 10, r, label, category };
+}
+
+export function projectDiff(P, d, rot) {
+  const rp = rotPoint(d.wx, d.wy, rot, GRID_SIZE);
+  return P.p(rp.x, rp.y, d.wz);
 }
 
 function hexToRgb(hex) {
@@ -41,949 +58,642 @@ function hexToRgb(hex) {
 export function mixHex(hexA, hexB, t) {
   const [r1, g1, b1] = hexToRgb(hexA);
   const [r2, g2, b2] = hexToRgb(hexB);
-  const r = Math.round(r1 + (r2 - r1) * t);
-  const g = Math.round(g1 + (g2 - g1) * t);
-  const b = Math.round(b1 + (b2 - b1) * t);
-  return `rgb(${r},${g},${b})`;
+  return `rgb(${Math.round(r1 + (r2 - r1) * t)},${Math.round(g1 + (g2 - g1) * t)},${Math.round(b1 + (b2 - b1) * t)})`;
 }
 
-export function sunFaces(baseHex, strokeAlpha = 0.34) {
+export function sunFaces(baseHex, dusk = false, strokeAlpha = 0.34) {
   return {
-    top: mixHex(baseHex, '#FFFDF5', 0.22),
-    left: baseHex,
-    right: mixHex(baseHex, '#28324F', 0.32),
-    ink: `rgba(24, 30, 44, ${strokeAlpha})`,
+    top: dusk ? mixHex(baseHex, '#5E6B9C', 0.22) : mixHex(baseHex, '#FFFDF5', 0.22),
+    left: dusk ? mixHex(baseHex, '#1D274A', 0.34) : baseHex,
+    right: dusk ? mixHex(baseHex, '#0F152B', 0.5) : mixHex(baseHex, '#28324F', 0.32),
+    ink: `rgba(18, 22, 34, ${dusk ? strokeAlpha + 0.12 : strokeAlpha})`,
   };
 }
 
-export function poly(ctx, pts, fill, stroke = null, lineWidth = 1) {
+export function poly(ctx, pts, fill, stroke = null, lw = 0.85) {
   ctx.beginPath();
   ctx.moveTo(pts[0].x, pts[0].y);
   for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
   ctx.closePath();
-  if (fill) {
-    ctx.fillStyle = fill;
-    ctx.fill();
-  }
-  if (stroke) {
-    ctx.strokeStyle = stroke;
-    ctx.lineWidth = lineWidth;
-    ctx.lineJoin = 'round';
-    ctx.stroke();
-  }
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.lineJoin = 'round'; ctx.stroke(); }
 }
 
-export function drawBackdrop(ctx, palette, time) {
+const lineSeg = (ctx, a, b, col, lw = 1.5) => {
+  ctx.strokeStyle = col;
+  ctx.lineWidth = lw;
+  ctx.beginPath();
+  ctx.moveTo(a.x, a.y);
+  ctx.lineTo(b.x, b.y);
+  ctx.stroke();
+};
+
+export function drawBackdrop(ctx, palette, dusk, time) {
   const g = ctx.createLinearGradient(0, 0, 0, LOGICAL_H);
-  g.addColorStop(0, palette.skyTop);
-  g.addColorStop(0.62, palette.skyMid);
-  g.addColorStop(1, palette.skyBot);
+  if (dusk) {
+    g.addColorStop(0, '#131A33'); g.addColorStop(0.58, '#283358'); g.addColorStop(1, '#684562');
+  } else {
+    g.addColorStop(0, palette.skyTop); g.addColorStop(0.6, palette.skyMid); g.addColorStop(1, palette.skyBot);
+  }
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
 
-  // Subtle warm sun halo in upper-left
-  const sunG = ctx.createRadialGradient(84, 62, 6, 84, 62, 220);
-  sunG.addColorStop(0, palette.sunCore || 'rgba(255, 248, 214, 0.72)');
-  sunG.addColorStop(0.45, palette.sunGlow || 'rgba(255, 232, 175, 0.22)');
-  sunG.addColorStop(1, 'rgba(255, 232, 175, 0)');
-  ctx.fillStyle = sunG;
-  ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+  if (dusk) {
+    ctx.fillStyle = 'rgba(255, 248, 220, 0.72)';
+    for (let i = 0; i < 22; i++) {
+      ctx.beginPath();
+      ctx.arc(((i * 97 + 23) % 520) + 20, ((i * 53 + 17) % 130) + 16, 0.9 + Math.sin(time * 2.5 + i) * 0.45, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#FEF08A';
+    ctx.beginPath(); ctx.arc(478, 50, 14, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#18213E';
+    ctx.beginPath(); ctx.arc(484, 46, 12, 0, Math.PI * 2); ctx.fill();
+  } else {
+    const sg = ctx.createRadialGradient(80, 54, 8, 80, 54, 240);
+    sg.addColorStop(0, 'rgba(255, 250, 220, 0.76)');
+    sg.addColorStop(0.45, 'rgba(255, 232, 175, 0.22)');
+    sg.addColorStop(1, 'rgba(255, 232, 175, 0)');
+    ctx.fillStyle = sg;
+    ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+  }
 
-  // Soft distant silhouette ridge
-  ctx.fillStyle = palette.horizon || 'rgba(120, 145, 175, 0.16)';
+  ctx.fillStyle = dusk ? 'rgba(18, 22, 42, 0.38)' : (palette.horizon || 'rgba(110, 140, 175, 0.18)');
   ctx.beginPath();
-  ctx.moveTo(0, 340);
-  ctx.quadraticCurveTo(130, 295, 250, 326);
-  ctx.quadraticCurveTo(395, 285, 560, 332);
-  ctx.lineTo(560, LOGICAL_H);
-  ctx.lineTo(0, LOGICAL_H);
-  ctx.closePath();
+  ctx.moveTo(0, 336);
+  ctx.quadraticCurveTo(135, 288, 265, 322);
+  ctx.quadraticCurveTo(410, 278, 560, 326);
+  ctx.lineTo(560, LOGICAL_H); ctx.lineTo(0, LOGICAL_H); ctx.closePath();
   ctx.fill();
 
-  // Subtle architectural drafting lines at corners
-  ctx.strokeStyle = 'rgba(45, 60, 88, 0.08)';
+  ctx.strokeStyle = dusk ? 'rgba(255, 240, 200, 0.08)' : 'rgba(40, 55, 85, 0.08)';
   ctx.lineWidth = 1;
-  ctx.strokeRect(10, 10, LOGICAL_W - 20, LOGICAL_H - 20);
+  ctx.strokeRect(8, 8, LOGICAL_W - 16, LOGICAL_H - 16);
 
-  // Drifting sunlit clouds (identical on both twins)
-  const drift = (time * 5.5) % (LOGICAL_W + 160);
-  drawCloud(ctx, (drift + 40) % (LOGICAL_W + 140) - 70, 56, 0.9, palette.cloud || 'rgba(255,253,246,0.78)');
-  drawCloud(ctx, (drift * 0.7 + 320) % (LOGICAL_W + 140) - 70, 82, 0.72, palette.cloud || 'rgba(255,253,246,0.64)');
+  const drift = (time * 4.5) % (LOGICAL_W + 160);
+  const cCol = dusk ? 'rgba(165, 175, 215, 0.18)' : 'rgba(255, 253, 246, 0.72)';
+  drawCloud(ctx, (drift + 36) % (LOGICAL_W + 140) - 70, 50, 0.85, cCol);
+  drawCloud(ctx, (drift * 0.72 + 310) % (LOGICAL_W + 140) - 70, 72, 0.68, cCol);
 }
 
-function drawCloud(ctx, x, y, scale, color) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(scale, scale);
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.arc(0, 0, 15, 0, Math.PI * 2);
-  ctx.arc(16, -4, 18, 0, Math.PI * 2);
-  ctx.arc(34, 0, 14, 0, Math.PI * 2);
-  ctx.arc(17, 6, 14, 0, Math.PI * 2);
-  ctx.fill();
+function drawCloud(ctx, x, y, s, color) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.fillStyle = color;
+  ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2); ctx.arc(15, -4, 17, 0, Math.PI * 2); ctx.arc(32, 0, 13, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 }
 
-export function isoPlinth(ctx, P, w, d, h, colors) {
-  // Soft floating plinth drop shadow
-  const c = P.p(w * 0.5, d * 0.5, -h - 0.55);
-  ctx.save();
-  ctx.fillStyle = 'rgba(18, 24, 38, 0.22)';
-  ctx.beginPath();
-  ctx.ellipse(c.x + 8, c.y + 12, w * P.s * 0.62, d * P.s * 0.34, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
-  // Lower cliff stratum
-  isoBox(ctx, P, 0.12, 0.12, -h, w - 0.24, d - 0.24, h * 0.62, {
-    top: colors.earth2,
-    left: colors.earth2,
-    right: mixHex(colors.earth2, '#1A2033', 0.35),
-    ink: 'rgba(24, 30, 44, 0.28)',
-  });
-  // Upper soil stratum
-  isoBox(ctx, P, 0, 0, -h * 0.38, w, d, h * 0.38, {
-    top: colors.top,
-    left: colors.rimLeft || colors.earth1,
-    right: colors.rimRight || mixHex(colors.earth1, '#1E273D', 0.34),
-    ink: 'rgba(24, 30, 44, 0.32)',
-  });
+export function isoPlinth(ctx, P, colors, dusk) {
+  const c = P.p(GRID_SIZE * 0.5, GRID_SIZE * 0.5, -1.75);
+  ctx.fillStyle = dusk ? 'rgba(6, 8, 18, 0.36)' : 'rgba(18, 24, 38, 0.22)';
+  ctx.beginPath(); ctx.ellipse(c.x + 6, c.y + 10, GRID_SIZE * P.s * 0.62, GRID_SIZE * P.s * 0.33, 0, 0, Math.PI * 2); ctx.fill();
+  isoBox(ctx, P, 0.14, 0.14, -1.22, GRID_SIZE - 0.28, GRID_SIZE - 0.28, 0.72, colors.earth2, dusk);
+  isoBox(ctx, P, 0, 0, -0.5, GRID_SIZE, GRID_SIZE, 0.5, colors.earth1, dusk, { topOverride: colors.top });
+  ctx.fillStyle = dusk ? '#2B5B44' : '#5F9E54';
+  for (let i = 1; i < 11; i += 2.3) {
+    const p1 = P.p(i, GRID_SIZE, -0.02), p2 = P.p(GRID_SIZE, i, -0.02);
+    ctx.beginPath(); ctx.arc(p1.x, p1.y + 2, 3.1, 0, Math.PI); ctx.fill();
+    ctx.beginPath(); ctx.arc(p2.x, p2.y + 2, 2.9, 0, Math.PI); ctx.fill();
+  }
 }
 
-export function isoShadow(ctx, P, x, y, z, dx, dy, dz, alpha = 0.18) {
-  const shift = dz * 0.26;
-  const pts = [
-    P.p(x + shift, y + shift, z + 0.01),
-    P.p(x + dx + shift, y + shift, z + 0.01),
-    P.p(x + dx + shift, y + dy + shift, z + 0.01),
-    P.p(x + shift, y + dy + shift, z + 0.01),
-  ];
-  poly(ctx, pts, `rgba(28, 36, 58, ${alpha})`);
-}
-
-export function isoBox(ctx, P, x, y, z, dx, dy, dz, faces, opts = {}) {
-  const f = typeof faces === 'string' ? sunFaces(faces) : faces;
-  const p001 = P.p(x, y, z + dz);
-  const p101 = P.p(x + dx, y, z + dz);
-  const p111 = P.p(x + dx, y + dy, z + dz);
-  const p011 = P.p(x, y + dy, z + dz);
-
-  const p100 = P.p(x + dx, y, z);
-  const p110 = P.p(x + dx, y + dy, z);
-  const p010 = P.p(x, y + dy, z);
-
-  // Left-front face (+y side)
-  poly(ctx, [p011, p111, p110, p010], f.left, f.ink, opts.lw || 0.9);
-  // Right-front face (+x side)
-  poly(ctx, [p101, p111, p110, p100], f.right, f.ink, opts.lw || 0.9);
-  // Top face
-  poly(ctx, [p001, p101, p111, p011], f.top, f.ink, opts.lw || 0.9);
+export function isoBox(ctx, P, x, y, z, dx, dy, dz, baseHex, dusk = false, opts = {}) {
+  const f = typeof baseHex === 'string' ? sunFaces(baseHex, dusk, opts.strokeAlpha) : baseHex;
+  const topCol = opts.topOverride ? (dusk ? mixHex(opts.topOverride, '#20294B', 0.32) : opts.topOverride) : f.top;
+  const p001 = P.p(x, y, z + dz), p101 = P.p(x + dx, y, z + dz), p111 = P.p(x + dx, y + dy, z + dz), p011 = P.p(x, y + dy, z + dz);
+  const p100 = P.p(x + dx, y, z), p110 = P.p(x + dx, y + dy, z), p010 = P.p(x, y + dy, z);
+  poly(ctx, [p011, p111, p110, p010], f.left, f.ink, opts.lw || 0.85);
+  poly(ctx, [p101, p111, p110, p100], f.right, f.ink, opts.lw || 0.85);
+  poly(ctx, [p001, p101, p111, p011], topCol, f.ink, opts.lw || 0.85);
 
   if (opts.courses) {
-    ctx.strokeStyle = 'rgba(24, 30, 44, 0.14)';
-    ctx.lineWidth = 0.7;
     for (let i = 1; i < opts.courses; i++) {
       const cz = z + (dz * i) / opts.courses;
-      const a = P.p(x, y + dy, cz);
-      const b = P.p(x + dx, y + dy, cz);
-      const c = P.p(x + dx, y, cz);
-      ctx.beginPath();
-      ctx.moveTo(a.x, a.y);
-      ctx.lineTo(b.x, b.y);
-      ctx.lineTo(c.x, c.y);
-      ctx.stroke();
+      lineSeg(ctx, P.p(x, y + dy, cz), P.p(x + dx, y + dy, cz), 'rgba(20,26,38,0.14)', 0.65);
+      lineSeg(ctx, P.p(x + dx, y + dy, cz), P.p(x + dx, y, cz), 'rgba(20,26,38,0.14)', 0.65);
     }
+  }
+  if (opts.tex === 'cobble' || opts.tex === 'tile') {
+    const col = opts.tex === 'tile' ? 'rgba(255,255,255,0.22)' : 'rgba(30,36,52,0.14)';
+    const step = opts.tex === 'tile' ? 0.7 : 0.85;
+    for (let gx = step; gx < dx; gx += step) lineSeg(ctx, P.p(x + gx, y, z + dz), P.p(x + gx, y + dy, z + dz), col, 0.7);
+    for (let gy = step; gy < dy; gy += step) lineSeg(ctx, P.p(x, y + gy, z + dz), P.p(x + dx, y + gy, z + dz), col, 0.7);
+  } else if (opts.tex === 'plank') {
+    for (let gy = 0.38; gy < dy; gy += 0.38) lineSeg(ctx, P.p(x, y + gy, z + dz), P.p(x + dx, y + gy, z + dz), 'rgba(40,24,12,0.22)', 0.7);
   }
 }
 
-export function isoWaterBasin(ctx, P, x, y, w, d, depth, time, colors) {
-  const rim = colors.rim || '#C8BEA8';
-  // Recessed inner walls visible along back-left edges
-  const p000 = P.p(x, y, -depth);
-  const p100 = P.p(x + w, y, -depth);
-  const p010 = P.p(x, y + d, -depth);
-  const p001 = P.p(x, y, 0);
-  const p101 = P.p(x + w, y, 0);
-  const p011 = P.p(x, y + d, 0);
+export function isoWater(ctx, P, x, y, w, d, depth, time, colors, dusk) {
+  const rim = dusk ? mixHex(colors.rim || '#C8BEA8', '#202948', 0.35) : (colors.rim || '#C8BEA8');
+  const p000 = P.p(x, y, -depth), p100 = P.p(x + w, y, -depth), p010 = P.p(x, y + d, -depth);
+  const p001 = P.p(x, y, 0), p101 = P.p(x + w, y, 0), p011 = P.p(x, y + d, 0);
+  poly(ctx, [p001, p101, p100, p000], mixHex(rim, '#2B354B', 0.28), 'rgba(20,26,38,0.3)', 0.8);
+  poly(ctx, [p001, p011, p010, p000], mixHex(rim, '#2B354B', 0.14), 'rgba(20,26,38,0.3)', 0.8);
 
-  poly(ctx, [p001, p101, p100, p000], mixHex(rim, '#2B354B', 0.25), 'rgba(24,30,44,0.28)', 0.8);
-  poly(ctx, [p001, p011, p010, p000], mixHex(rim, '#2B354B', 0.12), 'rgba(24,30,44,0.28)', 0.8);
-
-  // Water surface slightly recessed
-  const wz = -depth * 0.42;
-  const w0 = P.p(x, y, wz);
-  const w1 = P.p(x + w, y, wz);
-  const w2 = P.p(x + w, y + d, wz);
-  const w3 = P.p(x, y + d, wz);
+  const wz = -depth * 0.44;
+  const w0 = P.p(x, y, wz), w1 = P.p(x + w, y, wz), w2 = P.p(x + w, y + d, wz), w3 = P.p(x, y + d, wz);
   const g = ctx.createLinearGradient(w0.x, w0.y, w2.x, w2.y);
-  g.addColorStop(0, colors.shallow || '#48C9B0');
-  g.addColorStop(1, colors.deep || '#1E8898');
-  poly(ctx, [w0, w1, w2, w3], g, 'rgba(18, 68, 82, 0.35)', 0.8);
+  g.addColorStop(0, dusk ? mixHex(colors.shallow || '#38BDF8', '#152A4A', 0.48) : (colors.shallow || '#38BDF8'));
+  g.addColorStop(1, dusk ? mixHex(colors.deep || '#0E7490', '#0B162C', 0.56) : (colors.deep || '#0E7490'));
+  poly(ctx, [w0, w1, w2, w3], g, 'rgba(14, 52, 68, 0.35)', 0.8);
 
-  // Animated water shimmer lines
   ctx.save();
-  ctx.beginPath();
-  ctx.moveTo(w0.x, w0.y);
-  ctx.lineTo(w1.x, w1.y);
-  ctx.lineTo(w2.x, w2.y);
-  ctx.lineTo(w3.x, w3.y);
-  ctx.closePath();
-  ctx.clip();
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.36)';
-  ctx.lineWidth = 1.1;
-  const count = Math.max(4, Math.floor((w + d) * 0.9));
-  for (let i = 0; i < count; i++) {
-    const rx = x + ((i * 1.37 + 0.4) % Math.max(0.8, w - 0.6));
-    const ry = y + ((i * 0.93 + 0.3) % Math.max(0.8, d - 0.4));
-    const wave = Math.sin(time * 2.1 + i * 1.4) * 0.18;
-    const a = P.p(rx + wave, ry, wz);
-    const b = P.p(rx + 0.55 + wave, ry, wz);
-    ctx.beginPath();
-    ctx.moveTo(a.x, a.y);
-    ctx.lineTo(b.x, b.y);
-    ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(w0.x, w0.y); ctx.lineTo(w1.x, w1.y); ctx.lineTo(w2.x, w2.y); ctx.lineTo(w3.x, w3.y); ctx.closePath(); ctx.clip();
+  const n = Math.max(5, Math.floor((w + d) * 1.1));
+  const waveCol = dusk ? 'rgba(253, 224, 71, 0.36)' : 'rgba(255, 255, 255, 0.42)';
+  for (let i = 0; i < n; i++) {
+    const rx = x + ((i * 1.37 + 0.35) % Math.max(0.7, w - 0.6));
+    const ry = y + ((i * 0.91 + 0.25) % Math.max(0.7, d - 0.4));
+    const wave = Math.sin(time * 2.1 + i * 1.4) * 0.16;
+    lineSeg(ctx, P.p(rx + wave, ry, wz), P.p(rx + 0.52 + wave, ry, wz), waveCol, 1.1);
   }
   ctx.restore();
 }
 
-export function isoRoofGable(ctx, P, x, y, z, dx, dy, ridgeH, axis, roofHex, wallHex, shingleRows = 4) {
-  const rf = sunFaces(roofHex);
-  const wf = sunFaces(wallHex);
-  const ov = 0.16;
+export function isoRoofGable(ctx, P, x, y, z, dx, dy, ridgeH, axis, roofHex, wallHex, dusk, shingles = 4) {
+  const rf = sunFaces(roofHex, dusk), wf = sunFaces(wallHex, dusk), ov = 0.14;
   if (axis === 'x') {
     const midY = y + dy * 0.5;
-    const r0 = P.p(x - ov, midY, z + ridgeH);
-    const r1 = P.p(x + dx + ov, midY, z + ridgeH);
-    const a0 = P.p(x - ov, y - ov, z);
-    const a1 = P.p(x + dx + ov, y - ov, z);
-    const b0 = P.p(x - ov, y + dy + ov, z);
-    const b1 = P.p(x + dx + ov, y + dy + ov, z);
-    // Back slope
-    poly(ctx, [r0, r1, a1, a0], rf.right, rf.ink, 0.9);
-    // Front gable triangle (+x)
-    poly(ctx, [P.p(x + dx, y, z), P.p(x + dx, y + dy, z), P.p(x + dx, midY, z + ridgeH)], wf.right, wf.ink, 0.9);
-    // Front slope (+y)
-    poly(ctx, [r0, r1, b1, b0], rf.top, rf.ink, 0.95);
-    // Shingle lines
-    ctx.strokeStyle = 'rgba(24, 30, 44, 0.18)';
-    ctx.lineWidth = 0.7;
-    for (let i = 1; i < shingleRows; i++) {
-      const t = i / shingleRows;
-      const s0 = P.p(x - ov, midY + (dy * 0.5 + ov) * t, z + ridgeH * (1 - t));
-      const s1 = P.p(x + dx + ov, midY + (dy * 0.5 + ov) * t, z + ridgeH * (1 - t));
-      ctx.beginPath();
-      ctx.moveTo(s0.x, s0.y);
-      ctx.lineTo(s1.x, s1.y);
-      ctx.stroke();
+    const r0 = P.p(x - ov, midY, z + ridgeH), r1 = P.p(x + dx + ov, midY, z + ridgeH);
+    poly(ctx, [r0, r1, P.p(x + dx + ov, y - ov, z), P.p(x - ov, y - ov, z)], rf.right, rf.ink);
+    poly(ctx, [P.p(x + dx, y, z), P.p(x + dx, y + dy, z), P.p(x + dx, midY, z + ridgeH)], wf.right, wf.ink);
+    poly(ctx, [r0, r1, P.p(x + dx + ov, y + dy + ov, z), P.p(x - ov, y + dy + ov, z)], rf.top, rf.ink, 0.9);
+    for (let i = 1; i < shingles; i++) {
+      const t = i / shingles;
+      lineSeg(ctx, P.p(x - ov, midY + (dy * 0.5 + ov) * t, z + ridgeH * (1 - t)), P.p(x + dx + ov, midY + (dy * 0.5 + ov) * t, z + ridgeH * (1 - t)), 'rgba(20,26,38,0.18)', 0.65);
     }
   } else {
     const midX = x + dx * 0.5;
-    const r0 = P.p(midX, y - ov, z + ridgeH);
-    const r1 = P.p(midX, y + dy + ov, z + ridgeH);
-    const a0 = P.p(x - ov, y - ov, z);
-    const a1 = P.p(x - ov, y + dy + ov, z);
-    const b0 = P.p(x + dx + ov, y - ov, z);
-    const b1 = P.p(x + dx + ov, y + dy + ov, z);
-    // Left slope
-    poly(ctx, [r0, r1, a1, a0], rf.top, rf.ink, 0.9);
-    // Front gable triangle (+y)
-    poly(ctx, [P.p(x, y + dy, z), P.p(x + dx, y + dy, z), P.p(midX, y + dy, z + ridgeH)], wf.left, wf.ink, 0.9);
-    // Right slope (+x)
-    poly(ctx, [r0, r1, b1, b0], rf.right, rf.ink, 0.95);
-    ctx.strokeStyle = 'rgba(24, 30, 44, 0.18)';
-    ctx.lineWidth = 0.7;
-    for (let i = 1; i < shingleRows; i++) {
-      const t = i / shingleRows;
-      const s0 = P.p(midX + (dx * 0.5 + ov) * t, y - ov, z + ridgeH * (1 - t));
-      const s1 = P.p(midX + (dx * 0.5 + ov) * t, y + dy + ov, z + ridgeH * (1 - t));
-      ctx.beginPath();
-      ctx.moveTo(s0.x, s0.y);
-      ctx.lineTo(s1.x, s1.y);
-      ctx.stroke();
+    const r0 = P.p(midX, y - ov, z + ridgeH), r1 = P.p(midX, y + dy + ov, z + ridgeH);
+    poly(ctx, [r0, r1, P.p(x - ov, y + dy + ov, z), P.p(x - ov, y - ov, z)], rf.top, rf.ink);
+    poly(ctx, [P.p(x, y + dy, z), P.p(x + dx, y + dy, z), P.p(midX, y + dy, z + ridgeH)], wf.left, wf.ink);
+    poly(ctx, [r0, r1, P.p(x + dx + ov, y + dy + ov, z), P.p(x + dx + ov, y - ov, z)], rf.right, rf.ink, 0.9);
+    for (let i = 1; i < shingles; i++) {
+      const t = i / shingles;
+      lineSeg(ctx, P.p(midX + (dx * 0.5 + ov) * t, y - ov, z + ridgeH * (1 - t)), P.p(midX + (dx * 0.5 + ov) * t, y + dy + ov, z + ridgeH * (1 - t)), 'rgba(20,26,38,0.18)', 0.65);
     }
   }
 }
 
-export function isoRoofPyramid(ctx, P, x, y, z, dx, dy, h, roofHex, finialHex = null) {
-  const rf = sunFaces(roofHex);
-  const ov = 0.16;
+export function isoRoofPyramid(ctx, P, x, y, z, dx, dy, h, roofHex, dusk, finialHex = null) {
+  const rf = sunFaces(roofHex, dusk), ov = 0.14;
   const apex = P.p(x + dx * 0.5, y + dy * 0.5, z + h);
-  const p00 = P.p(x - ov, y - ov, z);
-  const p10 = P.p(x + dx + ov, y - ov, z);
-  const p11 = P.p(x + dx + ov, y + dy + ov, z);
-  const p01 = P.p(x - ov, y + dy + ov, z);
-  poly(ctx, [p00, p10, apex], rf.top, rf.ink, 0.85);
-  poly(ctx, [p00, p01, apex], rf.left, rf.ink, 0.85);
-  poly(ctx, [p01, p11, apex], rf.top, rf.ink, 0.9);
-  poly(ctx, [p10, p11, apex], rf.right, rf.ink, 0.9);
+  const p00 = P.p(x - ov, y - ov, z), p10 = P.p(x + dx + ov, y - ov, z), p11 = P.p(x + dx + ov, y + dy + ov, z), p01 = P.p(x - ov, y + dy + ov, z);
+  poly(ctx, [p00, p10, apex], rf.top, rf.ink, 0.8);
+  poly(ctx, [p00, p01, apex], rf.left, rf.ink, 0.8);
+  poly(ctx, [p01, p11, apex], rf.top, rf.ink, 0.85);
+  poly(ctx, [p10, p11, apex], rf.right, rf.ink, 0.85);
   if (finialHex) {
-    const tip = P.p(x + dx * 0.5, y + dy * 0.5, z + h + 0.42);
-    ctx.strokeStyle = finialHex;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(apex.x, apex.y);
-    ctx.lineTo(tip.x, tip.y);
-    ctx.stroke();
+    const tip = P.p(x + dx * 0.5, y + dy * 0.5, z + h + 0.38);
+    lineSeg(ctx, apex, tip, finialHex, 2);
     ctx.fillStyle = finialHex;
-    ctx.beginPath();
-    ctx.arc(tip.x, tip.y, 2.6, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.arc(tip.x, tip.y, 2.5, 0, Math.PI * 2); ctx.fill();
   }
 }
 
-export function isoCylinder(ctx, P, cx, cy, z, r, h, bodyHex, topHex = null) {
-  const segs = 18;
-  const botPts = [];
-  const topPts = [];
+export function isoCylinder(ctx, P, cx, cy, z, r, h, bodyHex, dusk, topHex = null) {
+  const segs = 16, bot = [], top = [];
   for (let i = 0; i <= segs; i++) {
     const a = (i / segs) * Math.PI * 2;
-    const vx = cx + Math.cos(a) * r;
-    const vy = cy + Math.sin(a) * r;
-    botPts.push(P.p(vx, vy, z));
-    topPts.push(P.p(vx, vy, z + h));
+    bot.push(P.p(cx + Math.cos(a) * r, cy + Math.sin(a) * r, z));
+    top.push(P.p(cx + Math.cos(a) * r, cy + Math.sin(a) * r, z + h));
   }
-  const f = sunFaces(bodyHex);
+  const f = sunFaces(bodyHex, dusk);
   for (let i = 0; i < segs; i++) {
     const aMid = ((i + 0.5) / segs) * Math.PI * 2;
-    // Front-facing half in iso (+x +y)
     if (Math.cos(aMid) + Math.sin(aMid) > -0.18) {
-      const col = Math.cos(aMid) > Math.sin(aMid) ? f.right : f.left;
-      poly(ctx, [topPts[i], topPts[i + 1], botPts[i + 1], botPts[i]], col);
+      poly(ctx, [top[i], top[i + 1], bot[i + 1], bot[i]], Math.cos(aMid) > Math.sin(aMid) ? f.right : f.left);
     }
   }
-  // Rim outline
-  ctx.strokeStyle = f.ink;
-  ctx.lineWidth = 0.85;
-  ctx.beginPath();
+  ctx.strokeStyle = f.ink; ctx.lineWidth = 0.8; ctx.beginPath();
   for (let i = 0; i <= segs; i++) {
     const a = (i / segs) * Math.PI * 2;
-    if (Math.cos(a) + Math.sin(a) >= -0.25) {
-      const pt = botPts[i];
-      if (i === 0) ctx.moveTo(pt.x, pt.y);
-      else ctx.lineTo(pt.x, pt.y);
-    }
+    if (Math.cos(a) + Math.sin(a) >= -0.22) (i === 0 ? ctx.moveTo(bot[i].x, bot[i].y) : ctx.lineTo(bot[i].x, bot[i].y));
   }
   ctx.stroke();
-  poly(ctx, topPts.slice(0, segs), topHex || f.top, f.ink, 0.9);
+  poly(ctx, top.slice(0, segs), topHex || f.top, f.ink, 0.85);
 }
 
-export function isoDome(ctx, P, cx, cy, z, r, h, domeHex, ribs = 6, capHex = '#F4C95D') {
-  const f = sunFaces(domeHex);
-  const center = P.p(cx, cy, z);
-  const rx = r * P.s * 1.24;
-  const ry = h * P.s * 1.05;
+export function isoDome(ctx, P, cx, cy, z, r, h, domeHex, dusk, ribs = 6, capHex = '#F4C95D') {
+  const f = sunFaces(domeHex, dusk), center = P.p(cx, cy, z), rx = r * P.s * 1.22;
   ctx.save();
-  const g = ctx.createLinearGradient(center.x - rx, center.y - ry, center.x + rx, center.y);
-  g.addColorStop(0, f.top);
-  g.addColorStop(0.55, f.left);
-  g.addColorStop(1, f.right);
-  ctx.fillStyle = g;
-  ctx.strokeStyle = f.ink;
-  ctx.lineWidth = 1;
+  const g = ctx.createLinearGradient(center.x - rx, center.y - h * P.s, center.x + rx, center.y);
+  g.addColorStop(0, f.top); g.addColorStop(0.55, f.left); g.addColorStop(1, f.right);
+  ctx.fillStyle = g; ctx.strokeStyle = f.ink; ctx.lineWidth = 0.95;
   ctx.beginPath();
-  ctx.ellipse(center.x, center.y, rx, r * P.s * 0.55, 0, 0, Math.PI, false);
+  ctx.ellipse(center.x, center.y, rx, r * P.s * 0.52, 0, 0, Math.PI, false);
   ctx.arc(center.x, center.y, rx, 0, Math.PI, true);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  // Meridian ribs
-  ctx.strokeStyle = 'rgba(255, 253, 244, 0.36)';
-  ctx.lineWidth = 0.85;
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255, 253, 244, 0.34)'; ctx.lineWidth = 0.8;
   for (let i = 1; i < ribs; i++) {
-    const t = (i / ribs - 0.5) * 2;
     ctx.beginPath();
-    ctx.ellipse(center.x, center.y, Math.abs(t) * rx * 0.92, rx, 0, Math.PI, 0, false);
+    ctx.ellipse(center.x, center.y, Math.abs((i / ribs - 0.5) * 2) * rx * 0.92, rx, 0, Math.PI, 0, false);
     ctx.stroke();
   }
   if (capHex) {
-    const topPt = { x: center.x, y: center.y - rx - 3 };
-    ctx.fillStyle = capHex;
-    ctx.beginPath();
-    ctx.arc(topPt.x, topPt.y, 3.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = f.ink;
-    ctx.stroke();
+    ctx.fillStyle = capHex; ctx.strokeStyle = f.ink;
+    ctx.beginPath(); ctx.arc(center.x, center.y - rx - 2.5, 3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   }
   ctx.restore();
 }
 
-export function isoWindow(ctx, P, x, y, z, w, h, face, frameHex, glassHex, opts = {}) {
-  let pts;
-  if (face === 'left') {
-    pts = [P.p(x, y, z + h), P.p(x + w, y, z + h), P.p(x + w, y, z), P.p(x, y, z)];
-  } else {
-    pts = [P.p(x, y, z + h), P.p(x, y + w, z + h), P.p(x, y + w, z), P.p(x, y, z)];
+function drawWallFeature(ctx, P, cx, cy, z, w, h, face, fill, stroke, dusk, opts = {}) {
+  const hw = w * 0.5;
+  const pts = face === 'left'
+    ? [P.p(cx - hw, cy, z + h), P.p(cx + hw, cy, z + h), P.p(cx + hw, cy, z), P.p(cx - hw, cy, z)]
+    : [P.p(cx, cy - hw, z + h), P.p(cx, cy + hw, z + h), P.p(cx, cy + hw, z), P.p(cx, cy - hw, z)];
+  poly(ctx, pts, dusk && opts.lit ? '#FDE68A' : fill, stroke, 1.4);
+  if (dusk && opts.lit) {
+    const mid = P.p(cx, cy, z + h * 0.5);
+    const rg = ctx.createRadialGradient(mid.x, mid.y, 1, mid.x, mid.y, 14);
+    rg.addColorStop(0, 'rgba(253, 224, 71, 0.45)'); rg.addColorStop(1, 'rgba(253, 224, 71, 0)');
+    ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(mid.x, mid.y, 14, 0, Math.PI * 2); ctx.fill();
   }
-  poly(ctx, pts, glassHex, frameHex, 1.8);
-  // Pane crossbars
-  ctx.strokeStyle = frameHex;
-  ctx.lineWidth = 0.9;
-  const midTop = { x: (pts[0].x + pts[1].x) * 0.5, y: (pts[0].y + pts[1].y) * 0.5 };
-  const midBot = { x: (pts[2].x + pts[3].x) * 0.5, y: (pts[2].y + pts[3].y) * 0.5 };
-  ctx.beginPath();
-  ctx.moveTo(midTop.x, midTop.y);
-  ctx.lineTo(midBot.x, midBot.y);
-  ctx.stroke();
-
-  if (opts.shutterHex) {
+  if (opts.shutter) {
     const sw = w * 0.34;
     if (face === 'left') {
-      poly(ctx, [P.p(x - sw, y, z + h), P.p(x, y, z + h), P.p(x, y, z), P.p(x - sw, y, z)], opts.shutterHex, 'rgba(24,30,44,0.3)', 0.7);
-      poly(ctx, [P.p(x + w, y, z + h), P.p(x + w + sw, y, z + h), P.p(x + w + sw, y, z), P.p(x + w, y, z)], opts.shutterHex, 'rgba(24,30,44,0.3)', 0.7);
+      poly(ctx, [P.p(cx - hw - sw, cy, z + h), P.p(cx - hw, cy, z + h), P.p(cx - hw, cy, z), P.p(cx - hw - sw, cy, z)], opts.shutter, 'rgba(20,26,38,0.35)', 0.7);
+      poly(ctx, [P.p(cx + hw, cy, z + h), P.p(cx + hw + sw, cy, z + h), P.p(cx + hw + sw, cy, z), P.p(cx + hw, cy, z)], opts.shutter, 'rgba(20,26,38,0.35)', 0.7);
     } else {
-      poly(ctx, [P.p(x, y - sw, z + h), P.p(x, y, z + h), P.p(x, y, z), P.p(x, y - sw, z)], opts.shutterHex, 'rgba(24,30,44,0.3)', 0.7);
-      poly(ctx, [P.p(x, y + w, z + h), P.p(x, y + w + sw, z + h), P.p(x, y + w + sw, z), P.p(x, y + w, z)], opts.shutterHex, 'rgba(24,30,44,0.3)', 0.7);
+      poly(ctx, [P.p(cx, cy - hw - sw, z + h), P.p(cx, cy - hw, z + h), P.p(cx, cy - hw, z), P.p(cx, cy - hw - sw, z)], opts.shutter, 'rgba(20,26,38,0.35)', 0.7);
+      poly(ctx, [P.p(cx, cy + hw, z + h), P.p(cx, cy + hw + sw, z + h), P.p(cx, cy + hw + sw, z), P.p(cx, cy + hw, z)], opts.shutter, 'rgba(20,26,38,0.35)', 0.7);
     }
   }
   if (opts.flowerBox) {
-    if (face === 'left') {
-      isoBox(ctx, P, x - 0.05, y - 0.02, z - 0.16, w + 0.1, 0.24, 0.18, '#8B5A3C');
-      for (let i = 0; i < 3; i++) {
-        const fp = P.p(x + w * (0.2 + i * 0.3), y + 0.14, z + 0.05);
-        ctx.fillStyle = opts.flowerColor || '#F43F5E';
-        ctx.beginPath();
-        ctx.arc(fp.x, fp.y, 2.7, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    } else {
-      isoBox(ctx, P, x - 0.02, y - 0.05, z - 0.16, 0.24, w + 0.1, 0.18, '#8B5A3C');
-      for (let i = 0; i < 3; i++) {
-        const fp = P.p(x + 0.14, y + w * (0.2 + i * 0.3), z + 0.05);
-        ctx.fillStyle = opts.flowerColor || '#F43F5E';
-        ctx.beginPath();
-        ctx.arc(fp.x, fp.y, 2.7, 0, Math.PI * 2);
-        ctx.fill();
-      }
+    const isL = face === 'left';
+    isoBox(ctx, P, isL ? cx - hw - 0.05 : cx - 0.04, isL ? cy - 0.04 : cy - hw - 0.05, z - 0.16, isL ? w + 0.1 : 0.24, isL ? 0.24 : w + 0.1, 0.16, '#8B5A3C', dusk);
+    ctx.fillStyle = opts.flowerColor || '#F43F5E';
+    for (let i = -1; i <= 1; i++) {
+      const fp = isL ? P.p(cx + i * hw * 0.55, cy + 0.14, z + 0.04) : P.p(cx + 0.14, cy + i * hw * 0.55, z + 0.04);
+      ctx.beginPath(); ctx.arc(fp.x, fp.y, 2.5, 0, Math.PI * 2); ctx.fill();
     }
   }
 }
 
-export function isoDoor(ctx, P, x, y, z, w, h, face, doorHex, arch = false) {
-  let pts;
-  if (face === 'left') {
-    pts = [P.p(x, y, z + h), P.p(x + w, y, z + h), P.p(x + w, y, z), P.p(x, y, z)];
-  } else {
-    pts = [P.p(x, y, z + h), P.p(x, y + w, z + h), P.p(x, y + w, z), P.p(x, y, z)];
-  }
-  poly(ctx, pts, doorHex, 'rgba(24,30,44,0.55)', 1.2);
-  if (arch) {
-    const cx = (pts[0].x + pts[1].x) * 0.5;
-    const cy = (pts[0].y + pts[1].y) * 0.5;
-    ctx.fillStyle = doorHex;
-    ctx.beginPath();
-    ctx.arc(cx, cy, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) * 0.45, Math.PI, 0);
-    ctx.fill();
-  }
-  // Brass knob
-  const kp = face === 'left' ? P.p(x + w * 0.78, y, z + h * 0.46) : P.p(x, y + w * 0.78, z + h * 0.46);
-  ctx.fillStyle = '#F59E0B';
-  ctx.beginPath();
-  ctx.arc(kp.x, kp.y, 1.8, 0, Math.PI * 2);
-  ctx.fill();
-}
-
-export function isoStairs(ctx, P, x, y, z, w, d, h, steps, axis, faces) {
-  for (let i = 0; i < steps; i++) {
-    const t0 = i / steps;
-    const stepH = h * (1 - t0);
-    if (axis === 'x') {
-      isoBox(ctx, P, x + (w * i) / steps, y, z, w / steps, d, stepH, faces);
-    } else {
-      isoBox(ctx, P, x, y + (d * i) / steps, z, w, d / steps, stepH, faces);
-    }
+function drawAwningFeature(ctx, P, cx, cy, z, w, d, h, face, colA, colB) {
+  const hw = w * 0.5;
+  for (let i = 0; i < 4; i++) {
+    const col = i % 2 === 0 ? colA : colB, t0 = -hw + (w * i) / 4, t1 = -hw + (w * (i + 1)) / 4;
+    const pts = face === 'left'
+      ? [P.p(cx + t0, cy, z + h), P.p(cx + t1, cy, z + h), P.p(cx + t1, cy + d, z), P.p(cx + t0, cy + d, z)]
+      : [P.p(cx, cy + t0, z + h), P.p(cx, cy + t1, z + h), P.p(cx + d, cy + t1, z), P.p(cx + d, cy + t0, z)];
+    poly(ctx, pts, col, 'rgba(20,26,38,0.28)', 0.65);
   }
 }
 
-export function isoTree(ctx, P, cx, cy, z, trunkH, crownR, leafHex, blossomHex = null) {
-  // Ground shadow
-  const sh = P.p(cx + 0.25, cy + 0.25, z + 0.02);
-  ctx.fillStyle = 'rgba(24, 32, 52, 0.16)';
-  ctx.beginPath();
-  ctx.ellipse(sh.x, sh.y, crownR * P.s * 0.85, crownR * P.s * 0.44, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Trunk
-  isoBox(ctx, P, cx - 0.13, cy - 0.13, z, 0.26, 0.26, trunkH, '#7A5236');
-
-  // Foliage clusters
-  const lobes = [
-    [0.25, 0.25, trunkH + crownR * 0.45, crownR * 0.72, mixHex(leafHex, '#202A44', 0.24)],
-    [-0.28, 0.18, trunkH + crownR * 0.52, crownR * 0.76, leafHex],
-    [0.12, -0.26, trunkH + crownR * 0.56, crownR * 0.74, mixHex(leafHex, '#FFFBEB', 0.1)],
-    [0, 0, trunkH + crownR * 0.82, crownR * 0.84, mixHex(leafHex, '#FFFBEB', 0.22)],
-  ];
-  for (const [lx, ly, lz, lr, col] of lobes) {
-    const pt = P.p(cx + lx, cy + ly, z + lz);
-    ctx.fillStyle = col;
-    ctx.strokeStyle = 'rgba(24, 32, 44, 0.22)';
-    ctx.lineWidth = 0.8;
-    ctx.beginPath();
-    ctx.arc(pt.x, pt.y, lr * P.s, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-  }
-  if (blossomHex) {
-    const offsets = [[-0.2, -0.15, 0.2], [0.24, 0.1, 0.12], [-0.05, 0.26, 0.05], [0.05, -0.2, 0.35]];
-    ctx.fillStyle = blossomHex;
-    for (const [bx, by, bz] of offsets) {
-      const bp = P.p(cx + bx, cy + by, z + trunkH + crownR * (0.65 + bz));
-      ctx.beginPath();
-      ctx.arc(bp.x, bp.y, 2.4, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-}
-
-export function isoPine(ctx, P, cx, cy, z, h, r, pineHex, snow = false) {
-  const sh = P.p(cx + 0.2, cy + 0.2, z + 0.02);
-  ctx.fillStyle = 'rgba(24, 32, 52, 0.16)';
-  ctx.beginPath();
-  ctx.ellipse(sh.x, sh.y, r * P.s * 0.8, r * P.s * 0.42, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  isoBox(ctx, P, cx - 0.12, cy - 0.12, z, 0.24, 0.24, h * 0.3, '#6F4A32');
-  const tiers = 3;
-  for (let i = 0; i < tiers; i++) {
-    const tz = z + h * (0.24 + i * 0.22);
-    const tr = r * (1 - i * 0.22);
-    const th = h * 0.34;
-    const col = snow && i === tiers - 1 ? '#F1F5F9' : mixHex(pineHex, '#FFFDF5', i * 0.09);
-    isoRoofPyramid(ctx, P, cx - tr, cy - tr, tz, tr * 2, tr * 2, th, col);
-  }
-}
-
-export function isoPalm(ctx, P, cx, cy, z, h, trunkHex, frondHex) {
-  const base = P.p(cx, cy, z);
-  const top = P.p(cx + 0.18, cy - 0.1, z + h);
-  ctx.strokeStyle = trunkHex;
-  ctx.lineWidth = 4.2;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(base.x, base.y);
-  ctx.quadraticCurveTo(base.x - 5, (base.y + top.y) * 0.5, top.x, top.y);
-  ctx.stroke();
-
-  const angles = [0, 1.05, 2.1, 3.14, 4.2, 5.25];
-  for (const a of angles) {
-    const tip = { x: top.x + Math.cos(a) * 18, y: top.y + Math.sin(a) * 10 + 4 };
-    ctx.strokeStyle = frondHex;
-    ctx.lineWidth = 3.2;
-    ctx.beginPath();
-    ctx.moveTo(top.x, top.y);
-    ctx.quadraticCurveTo((top.x + tip.x) * 0.5, top.y - 6, tip.x, tip.y);
-    ctx.stroke();
-  }
-}
-
-export function isoBoat(ctx, P, cx, cy, z, len, dir, hullHex, sailHex, time, opts = {}) {
-  const bob = Math.sin(time * 2.2 + cx + cy) * 0.06;
-  const bz = z + bob;
-  const w = len * 0.38;
-  const d = dir === 'x' ? w : len;
-  const lx = dir === 'x' ? len : w;
-
-  // Hull
-  isoBox(ctx, P, cx - lx * 0.5, cy - d * 0.5, bz, lx, d, 0.32, hullHex);
-  // Mast
-  const mastBot = P.p(cx, cy, bz + 0.32);
-  const mastTop = P.p(cx, cy, bz + 1.65);
-  ctx.strokeStyle = '#5C3D28';
-  ctx.lineWidth = 2.1;
-  ctx.beginPath();
-  ctx.moveTo(mastBot.x, mastBot.y);
-  ctx.lineTo(mastTop.x, mastTop.y);
-  ctx.stroke();
-
-  if (sailHex) {
-    const sailTip = dir === 'x' ? P.p(cx + len * 0.45, cy, bz + 0.55) : P.p(cx, cy + len * 0.45, bz + 0.55);
-    const sailLow = P.p(cx, cy, bz + 0.5);
-    poly(ctx, [mastTop, sailTip, sailLow], sailHex, 'rgba(24,30,44,0.32)', 0.9);
-  }
-  if (opts.cabinHex) {
-    isoBox(ctx, P, cx - lx * 0.2, cy - d * 0.2, bz + 0.32, lx * 0.4, d * 0.4, 0.25, opts.cabinHex);
-  }
-}
-
-export function isoLantern(ctx, P, cx, cy, z, postH, glowHex, time) {
-  const b = P.p(cx, cy, z);
-  const t = P.p(cx, cy, z + postH);
-  ctx.strokeStyle = '#31394D';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(b.x, b.y);
-  ctx.lineTo(t.x, t.y);
-  ctx.stroke();
-
-  const pulse = 1 + Math.sin(time * 3 + cx) * 0.1;
-  const rg = ctx.createRadialGradient(t.x, t.y, 1, t.x, t.y, 13 * pulse);
-  rg.addColorStop(0, glowHex);
-  rg.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.fillStyle = rg;
-  ctx.beginPath();
-  ctx.arc(t.x, t.y, 13 * pulse, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = glowHex;
-  ctx.strokeStyle = '#1E2433';
-  ctx.lineWidth = 0.9;
-  ctx.beginPath();
-  ctx.arc(t.x, t.y, 4.1, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-}
-
-export function isoAwning(ctx, P, x, y, z, w, d, h, face, colA, colB, stripes = 4) {
-  for (let i = 0; i < stripes; i++) {
-    const col = i % 2 === 0 ? colA : colB;
-    if (face === 'left') {
-      const x0 = x + (w * i) / stripes;
-      const x1 = x + (w * (i + 1)) / stripes;
-      poly(ctx, [P.p(x0, y, z + h), P.p(x1, y, z + h), P.p(x1, y + d, z), P.p(x0, y + d, z)], col, 'rgba(24,30,44,0.28)', 0.7);
-    } else {
-      const y0 = y + (d * i) / stripes;
-      const y1 = y + (d * (i + 1)) / stripes;
-      poly(ctx, [P.p(x, y0, z + h), P.p(x, y1, z + h), P.p(x + w, y1, z), P.p(x + w, y0, z)], col, 'rgba(24,30,44,0.28)', 0.7);
-    }
-  }
-}
-
-export function isoClock(ctx, P, cx, cy, z, r, face, hourDeg, minDeg, rimHex = '#D97706') {
-  const c = P.p(cx, cy, z);
-  const rx = r * P.s * 0.78;
-  const ry = r * P.s;
-  const tilt = face === 'left' ? 0.38 : -0.38;
-
-  ctx.save();
-  ctx.translate(c.x, c.y);
-  ctx.transform(1, tilt, 0, 1, 0, 0);
-  ctx.fillStyle = '#FFFDF7';
-  ctx.strokeStyle = rimHex;
-  ctx.lineWidth = 2.4;
-  ctx.beginPath();
-  ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-
-  const hr = (hourDeg - 90) * (Math.PI / 180);
-  const mr = (minDeg - 90) * (Math.PI / 180);
-  ctx.strokeStyle = '#1E293B';
-  ctx.lineCap = 'round';
-  ctx.lineWidth = 2.1;
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.lineTo(Math.cos(hr) * rx * 0.56, Math.sin(hr) * ry * 0.56);
-  ctx.stroke();
-
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.lineTo(Math.cos(mr) * rx * 0.8, Math.sin(mr) * ry * 0.8);
-  ctx.stroke();
+function drawClockFeature(ctx, P, cx, cy, z, r, face, hDeg, mDeg, rim) {
+  const c = P.p(cx, cy, z), rx = r * P.s * 0.78, ry = r * P.s;
+  ctx.save(); ctx.translate(c.x, c.y); ctx.transform(1, face === 'left' ? 0.36 : -0.36, 0, 1, 0, 0);
+  ctx.fillStyle = '#FFFDF7'; ctx.strokeStyle = rim || '#D97706'; ctx.lineWidth = 2.2;
+  ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  const hr = (hDeg - 90) * (Math.PI / 180), mr = (mDeg - 90) * (Math.PI / 180);
+  ctx.strokeStyle = '#1E293B'; ctx.lineCap = 'round';
+  ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(hr) * rx * 0.56, Math.sin(hr) * ry * 0.56); ctx.stroke();
+  ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(mr) * rx * 0.8, Math.sin(mr) * ry * 0.8); ctx.stroke();
   ctx.restore();
 }
 
-export function isoWindmillVanes(ctx, P, cx, cy, z, r, angle, vaneHex, missingIdx = -1) {
-  const hub = P.p(cx, cy, z);
-  const px = r * P.s;
-  for (let i = 0; i < 4; i++) {
-    if (i === missingIdx) continue;
-    const a = angle + (i * Math.PI) / 2;
-    const tipX = hub.x + Math.cos(a) * px;
-    const tipY = hub.y + Math.sin(a) * px * 0.88;
-    const nx = -Math.sin(a) * 5;
-    const ny = Math.cos(a) * 5;
-    ctx.strokeStyle = '#473020';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(hub.x, hub.y);
-    ctx.lineTo(tipX, tipY);
-    ctx.stroke();
-
-    ctx.fillStyle = vaneHex;
-    ctx.strokeStyle = 'rgba(24,30,44,0.35)';
-    ctx.lineWidth = 0.8;
-    ctx.beginPath();
-    ctx.moveTo(hub.x + Math.cos(a) * px * 0.22, hub.y + Math.sin(a) * px * 0.22 * 0.88);
-    ctx.lineTo(tipX, tipY);
-    ctx.lineTo(tipX + nx, tipY + ny);
-    ctx.lineTo(hub.x + Math.cos(a) * px * 0.22 + nx, hub.y + Math.sin(a) * px * 0.22 * 0.88 + ny);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+function topoSortIso(items) {
+  const n = items.length, adj = Array.from({ length: n }, () => []), deg = new Int16Array(n);
+  for (let i = 0; i < n; i++) {
+    const a = items[i];
+    for (let j = i + 1; j < n; j++) {
+      const b = items[j];
+      if (a.z1 <= b.z0 + 0.04) { adj[i].push(j); deg[j]++; }
+      else if (b.z1 <= a.z0 + 0.04) { adj[j].push(i); deg[i]++; }
+      else {
+        const ab = a.x1 <= b.x0 + 0.04 || a.y1 <= b.y0 + 0.04;
+        const ba = b.x1 <= a.x0 + 0.04 || b.y1 <= a.y0 + 0.04;
+        if (ab && !ba) { adj[i].push(j); deg[j]++; }
+        else if (ba && !ab) { adj[j].push(i); deg[i]++; }
+      }
+    }
   }
-  ctx.fillStyle = '#B45309';
-  ctx.beginPath();
-  ctx.arc(hub.x, hub.y, 4, 0, Math.PI * 2);
-  ctx.fill();
+  const done = new Uint8Array(n), out = [];
+  for (let step = 0; step < n; step++) {
+    let pick = -1, best = Infinity;
+    for (let pass = 0; pass < 2 && pick === -1; pass++) {
+      for (let i = 0; i < n; i++) {
+        if (done[i] || (pass === 0 && deg[i] > 0)) continue;
+        const s = items[i].x0 + items[i].x1 + items[i].y0 + items[i].y1 + items[i].z0 * 0.2;
+        if (s < best) { best = s; pick = i; }
+      }
+    }
+    done[pick] = 1; out.push(items[pick]);
+    for (const nxt of adj[pick]) deg[nxt]--;
+  }
+  return out;
 }
 
-export function isoFlag(ctx, P, cx, cy, z, h, flagHex, time) {
-  const b = P.p(cx, cy, z);
-  const t = P.p(cx, cy, z + h);
-  ctx.strokeStyle = '#334155';
-  ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  ctx.moveTo(b.x, b.y);
-  ctx.lineTo(t.x, t.y);
-  ctx.stroke();
-  const wave = Math.sin(time * 4 + cx) * 2;
-  ctx.fillStyle = flagHex;
-  ctx.strokeStyle = 'rgba(24,30,44,0.35)';
-  ctx.lineWidth = 0.8;
-  ctx.beginPath();
-  ctx.moveTo(t.x, t.y);
-  ctx.lineTo(t.x + 15, t.y + 4 + wave);
-  ctx.lineTo(t.x, t.y + 9);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
+function drawTreeObj(ctx, P, cx, cy, z, th, r, leafHex, dusk, blossomHex = null) {
+  const sh = P.p(cx + 0.2, cy + 0.2, z + 0.02);
+  ctx.fillStyle = 'rgba(20, 26, 44, 0.16)';
+  ctx.beginPath(); ctx.ellipse(sh.x, sh.y, r * P.s * 0.85, r * P.s * 0.42, 0, 0, Math.PI * 2); ctx.fill();
+  isoBox(ctx, P, cx - 0.12, cy - 0.12, z, 0.24, 0.24, th, '#7A5236', dusk);
+  const bl = dusk ? mixHex(leafHex, '#182442', 0.34) : leafHex;
+  const lobes = [
+    [0.2, 0.2, th + r * 0.45, r * 0.72, mixHex(bl, '#1C2540', 0.22)],
+    [-0.24, 0.16, th + r * 0.52, r * 0.74, bl],
+    [0.1, -0.22, th + r * 0.56, r * 0.72, mixHex(bl, '#FFFBEB', 0.08)],
+    [0, 0, th + r * 0.82, r * 0.82, mixHex(bl, '#FFFBEB', 0.18)],
+  ];
+  for (const [lx, ly, lz, lr, col] of lobes) {
+    const pt = P.p(cx + lx, cy + ly, z + lz);
+    ctx.fillStyle = col; ctx.strokeStyle = 'rgba(20,26,40,0.22)'; ctx.lineWidth = 0.75;
+    ctx.beginPath(); ctx.arc(pt.x, pt.y, lr * P.s, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  }
+  if (blossomHex) {
+    ctx.fillStyle = blossomHex;
+    for (const [bx, by, bz] of [[-0.18, -0.14, 0.22], [0.22, 0.08, 0.14], [-0.04, 0.22, 0.08], [0.05, -0.18, 0.34]]) {
+      const bp = P.p(cx + bx, cy + by, z + th + r * (0.65 + bz));
+      ctx.beginPath(); ctx.arc(bp.x, bp.y, 2.3, 0, Math.PI * 2); ctx.fill();
+    }
+  }
 }
 
-export function isoBollard(ctx, P, cx, cy, z, bodyHex, capHex = '#F59E0B') {
-  isoCylinder(ctx, P, cx, cy, z, 0.16, 0.42, bodyHex, capHex);
+function drawPineObj(ctx, P, cx, cy, z, h, r, pineHex, dusk, snow = false) {
+  isoBox(ctx, P, cx - 0.11, cy - 0.11, z, 0.22, 0.22, h * 0.3, '#6F4A32', dusk);
+  for (let i = 0; i < 3; i++) {
+    const tz = z + h * (0.24 + i * 0.22), tr = r * (1 - i * 0.22);
+    isoRoofPyramid(ctx, P, cx - tr, cy - tr, tz, tr * 2, tr * 2, h * 0.34, snow && i === 2 ? '#F1F5F9' : mixHex(pineHex, '#FFFDF5', i * 0.08), dusk);
+  }
 }
 
-export function isoUmbrella(ctx, P, cx, cy, z, r, colA, colB) {
-  const b = P.p(cx, cy, z);
-  const t = P.p(cx, cy, z + 0.95);
-  ctx.strokeStyle = '#78350F';
-  ctx.lineWidth = 1.8;
-  ctx.beginPath();
-  ctx.moveTo(b.x, b.y);
-  ctx.lineTo(t.x, t.y);
-  ctx.stroke();
-  const rx = r * P.s;
-  const ry = r * P.s * 0.56;
+function drawPalmObj(ctx, P, cx, cy, z, h, trunkHex, frondHex, dusk) {
+  const b = P.p(cx, cy, z), t = P.p(cx + 0.15, cy - 0.1, z + h);
+  ctx.strokeStyle = dusk ? mixHex(trunkHex, '#182038', 0.3) : trunkHex; ctx.lineWidth = 4; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.quadraticCurveTo(b.x - 4, (b.y + t.y) * 0.5, t.x, t.y); ctx.stroke();
+  ctx.strokeStyle = dusk ? mixHex(frondHex, '#182442', 0.3) : frondHex; ctx.lineWidth = 3;
   for (let i = 0; i < 6; i++) {
-    const a0 = (i * Math.PI) / 3;
-    const a1 = ((i + 1) * Math.PI) / 3;
-    ctx.fillStyle = i % 2 === 0 ? colA : colB;
-    ctx.strokeStyle = 'rgba(24,30,44,0.28)';
-    ctx.lineWidth = 0.7;
-    ctx.beginPath();
-    ctx.moveTo(t.x, t.y - 6);
-    ctx.lineTo(t.x + Math.cos(a0) * rx, t.y + Math.sin(a0) * ry);
-    ctx.lineTo(t.x + Math.cos(a1) * rx, t.y + Math.sin(a1) * ry);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+    const a = (i / 6) * Math.PI * 2, tipX = t.x + Math.cos(a) * 17, tipY = t.y + Math.sin(a) * 9 + 4;
+    ctx.beginPath(); ctx.moveTo(t.x, t.y); ctx.quadraticCurveTo((t.x + tipX) * 0.5, t.y - 5, tipX, tipY); ctx.stroke();
   }
 }
 
-export function isoSeagull(ctx, x, y, scale = 1) {
-  ctx.strokeStyle = '#F8FAFC';
-  ctx.lineWidth = 1.8 * scale;
-  ctx.lineCap = 'round';
+function drawLanternObj(ctx, P, cx, cy, z, postH, glowHex, dusk, time) {
+  const b = P.p(cx, cy, z), t = P.p(cx, cy, z + postH);
+  lineSeg(ctx, b, t, '#31394D', 1.9);
+  const rad = (dusk ? 20 : 12) * (1 + Math.sin(time * 3 + cx) * 0.1);
+  const rg = ctx.createRadialGradient(t.x, t.y, 1, t.x, t.y, rad);
+  rg.addColorStop(0, glowHex); rg.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(t.x, t.y, rad, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = glowHex; ctx.strokeStyle = '#1E2433'; ctx.lineWidth = 0.85;
+  ctx.beginPath(); ctx.arc(t.x, t.y, 3.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+}
+
+function drawFlagObj(ctx, P, cx, cy, z, h, flagHex, time) {
+  const b = P.p(cx, cy, z), t = P.p(cx, cy, z + h), wave = Math.sin(time * 4 + cx) * 2;
+  lineSeg(ctx, b, t, '#334155', 1.6);
+  poly(ctx, [t, { x: t.x + 14, y: t.y + 3.5 + wave }, { x: t.x, y: t.y + 8.5 }], flagHex, 'rgba(20,26,38,0.35)', 0.75);
+}
+
+function drawUmbrellaObj(ctx, P, cx, cy, z, r, colA, colB, dusk) {
+  const b = P.p(cx, cy, z), t = P.p(cx, cy, z + 0.9), rx = r * P.s, ry = r * P.s * 0.56;
+  lineSeg(ctx, b, t, '#78350F', 1.7);
+  for (let i = 0; i < 6; i++) {
+    const a0 = (i * Math.PI) / 3, a1 = ((i + 1) * Math.PI) / 3, raw = i % 2 === 0 ? colA : colB;
+    poly(ctx, [{ x: t.x, y: t.y - 5.5 }, { x: t.x + Math.cos(a0) * rx, y: t.y + Math.sin(a0) * ry }, { x: t.x + Math.cos(a1) * rx, y: t.y + Math.sin(a1) * ry }], dusk ? mixHex(raw, '#1E2748', 0.25) : raw, 'rgba(20,26,38,0.28)', 0.7);
+  }
+}
+
+function drawBoatObj(ctx, P, cx, cy, z, len, axis, hullHex, sailHex, cabinHex, dusk, time) {
+  const bz = z + Math.sin(time * 2.1 + cx + cy) * 0.05, w = len * 0.4;
+  const lx = axis === 'x' ? len : w, ly = axis === 'x' ? w : len;
+  isoBox(ctx, P, cx - lx * 0.5, cy - ly * 0.5, bz, lx, ly, 0.3, hullHex, dusk);
+  const mb = P.p(cx, cy, bz + 0.3), mt = P.p(cx, cy, bz + 1.55);
+  lineSeg(ctx, mb, mt, '#5C3D28', 2);
+  if (sailHex) {
+    const st = axis === 'x' ? P.p(cx + len * 0.44, cy, bz + 0.52) : P.p(cx, cy + len * 0.44, bz + 0.52);
+    poly(ctx, [mt, st, P.p(cx, cy, bz + 0.48)], dusk ? mixHex(sailHex, '#334155', 0.2) : sailHex, 'rgba(20,26,38,0.32)', 0.85);
+  }
+  if (cabinHex) isoBox(ctx, P, cx - lx * 0.22, cy - ly * 0.22, bz + 0.3, lx * 0.44, ly * 0.44, 0.26, cabinHex, dusk);
+}
+
+function drawWindmillVanes(ctx, P, cx, cy, z, r, vaneHex, time) {
+  const hub = P.p(cx, cy, z), px = r * P.s, ang = time * 0.65;
+  for (let i = 0; i < 4; i++) {
+    const a = ang + (i * Math.PI) / 2, tx = hub.x + Math.cos(a) * px, ty = hub.y + Math.sin(a) * px * 0.88;
+    const nx = -Math.sin(a) * 4.5, ny = Math.cos(a) * 4.5;
+    lineSeg(ctx, hub, { x: tx, y: ty }, '#473020', 1.8);
+    poly(ctx, [
+      { x: hub.x + Math.cos(a) * px * 0.2, y: hub.y + Math.sin(a) * px * 0.2 * 0.88 },
+      { x: tx, y: ty }, { x: tx + nx, y: ty + ny },
+      { x: hub.x + Math.cos(a) * px * 0.2 + nx, y: hub.y + Math.sin(a) * px * 0.2 * 0.88 + ny },
+    ], vaneHex, 'rgba(20,26,38,0.35)', 0.75);
+  }
+  ctx.fillStyle = '#B45309'; ctx.beginPath(); ctx.arc(hub.x, hub.y, 3.6, 0, Math.PI * 2); ctx.fill();
+}
+
+export function drawSeagull(ctx, x, y, s = 1) {
+  ctx.strokeStyle = '#F8FAFC'; ctx.lineWidth = 1.7 * s; ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(x - 7 * scale, y + 1);
-  ctx.quadraticCurveTo(x - 3 * scale, y - 4 * scale, x, y);
-  ctx.quadraticCurveTo(x + 3 * scale, y - 4 * scale, x + 7 * scale, y + 1);
+  ctx.moveTo(x - 6 * s, y + 1); ctx.quadraticCurveTo(x - 2.5 * s, y - 3.5 * s, x, y);
+  ctx.quadraticCurveTo(x + 2.5 * s, y - 3.5 * s, x + 6 * s, y + 1);
   ctx.stroke();
 }
 
-export function drawOverlays(ctx, sourceBuf, state, side, time) {
-  const { world, foundIds, findOrder, hintId, hintUntil, pointer, loupeActive, sparkles, missMark } = state;
+const pick = (val, twin, alt) => (twin && alt !== undefined ? alt : val);
+const shouldShow = (item, twin) => !((item.only === 'orig' && twin) || (item.only === 'twin' && !twin));
 
-  // 1. Loupe 2.2x optical lens (blitted directly from high-res buffer)
-  if (loupeActive && pointer.inside) {
-    const lx = pointer.x;
-    const ly = pointer.y;
-    const rad = 52;
-    const zoom = 2.2;
+export function renderDioramaScene(ctx, world, side, rot, dusk, time, P) {
+  const twin = side === 'twin';
+  drawBackdrop(ctx, world.palette, dusk, time);
+  isoPlinth(ctx, P, world.plinth, dusk);
+
+  const grounds = [];
+  for (const w of world.waters || []) {
+    if (!shouldShow(w, twin)) continue;
+    const rb = rotBox(w.x, w.y, w.w, w.d, rot);
+    grounds.push({ z: -0.5, d: rb.x + rb.y, draw: () => isoWater(ctx, P, rb.x, rb.y, rb.dx, rb.dy, w.depth || 0.56, time, w, dusk) });
+  }
+  for (const pad of world.pads || []) {
+    if (!shouldShow(pad, twin)) continue;
+    const rb = rotBox(pad.x, pad.y, pad.w, pad.d, rot);
+    grounds.push({ z: pad.z || 0, d: rb.x + rb.y, draw: () => isoBox(ctx, P, rb.x, rb.y, pad.z || 0, rb.dx, rb.dy, pad.h || 0.12, pick(pad.c, twin, pad.alt), dusk, { tex: pad.tex }) });
+  }
+  grounds.sort((a, b) => a.z - b.z || a.d - b.d);
+  for (const g of grounds) g.draw();
+
+  const vols = [];
+  const pushVol = (x0, y0, z0, x1, y1, z1, draw) => vols.push({ x0, y0, z0, x1, y1, z1, draw });
+
+  for (const it of world.items) {
+    if (!shouldShow(it, twin)) continue;
+    const k = it.k;
+    if (k === 'bldg') {
+      const rb = rotBox(it.x, it.y, it.dx, it.dy, rot), z0 = it.z || 0;
+      const wallCol = pick(it.c, twin, it.altC), roofCol = pick(it.roof, twin, it.altRoof), rH = it.rh || 0.9;
+      pushVol(rb.x, rb.y, z0, rb.x + rb.dx, rb.y + rb.dy, z0 + it.dz + rH, () => {
+        if (!it.noShadow) {
+          const sh = it.dz * 0.22;
+          poly(ctx, [P.p(rb.x + sh, rb.y + sh, z0 + 0.01), P.p(rb.x + rb.dx + sh, rb.y + sh, z0 + 0.01), P.p(rb.x + rb.dx + sh, rb.y + rb.dy + sh, z0 + 0.01), P.p(rb.x + sh, rb.y + rb.dy + sh, z0 + 0.01)], 'rgba(20, 26, 44, 0.16)');
+        }
+        isoBox(ctx, P, rb.x, rb.y, z0, rb.dx, rb.dy, it.dz, wallCol, dusk, { courses: it.courses || 3 });
+        if (it.rType === 'pyr') isoRoofPyramid(ctx, P, rb.x, rb.y, z0 + it.dz, rb.dx, rb.dy, rH, roofCol, dusk, pick(it.finial, twin, it.altFinial));
+        else if (it.rType !== 'flat') isoRoofGable(ctx, P, rb.x, rb.y, z0 + it.dz, rb.dx, rb.dy, rH, rotAxis(it.axis || 'x', rot), roofCol, wallCol, dusk, 4);
+        for (const feat of it.feats || []) {
+          if (!shouldShow(feat, twin)) continue;
+          const fFace = rotFace(feat.f, rot);
+          if (!fFace) continue;
+          const rp = rotPoint(feat.x, feat.y, rot);
+          if (feat.t === 'win') {
+            drawWallFeature(ctx, P, rp.x, rp.y, z0 + feat.z, feat.w || 0.72, feat.h || 0.68, fFace, pick(feat.glass || '#BAE6FD', twin, feat.altGlass), '#5C3A21', dusk, {
+              lit: true, shutter: pick(feat.shutter, twin, feat.altShutter),
+              flowerBox: feat.flower ? (feat.flowerOnly === 'orig' ? !twin : true) : false, flowerColor: feat.flowerCol,
+            });
+          } else if (feat.t === 'door') {
+            drawWallFeature(ctx, P, rp.x, rp.y, z0 + (feat.z || 0), feat.w || 0.68, feat.h || 0.96, fFace, pick(feat.c || '#7C2D12', twin, feat.altC), 'rgba(20,26,38,0.55)', dusk);
+          } else if (feat.t === 'awn') {
+            drawAwningFeature(ctx, P, rp.x, rp.y, z0 + feat.z, feat.w || 1.5, feat.d || 0.56, feat.h || 0.38, fFace, pick(feat.a, twin, feat.altA), feat.b || '#FFFDF5');
+          } else if (feat.t === 'clock') {
+            drawClockFeature(ctx, P, rp.x, rp.y, z0 + feat.z, feat.r || 0.42, fFace, twin && feat.altH !== undefined ? feat.altH : feat.hDeg, twin && feat.altM !== undefined ? feat.altM : feat.mDeg, feat.rim);
+          }
+        }
+      });
+    } else if (k === 'cyl') {
+      const rp = rotPoint(it.x, it.y, rot), z0 = it.z || 0, r = it.r || 0.9;
+      pushVol(rp.x - r, rp.y - r, z0, rp.x + r, rp.y + r, z0 + it.h + (it.rh || 0), () => {
+        isoCylinder(ctx, P, rp.x, rp.y, z0, r, it.h, pick(it.c, twin, it.altC), dusk, pick(it.top, twin, it.altTop));
+        if (it.roof) isoRoofPyramid(ctx, P, rp.x - r, rp.y - r, z0 + it.h, r * 2, r * 2, it.rh || 0.9, pick(it.roof, twin, it.altRoof), dusk, pick(it.finial, twin, it.altFinial));
+        if (it.dome) isoDome(ctx, P, rp.x, rp.y, z0 + it.h, r, it.rh || 1.0, pick(it.dome, twin, it.altDome), dusk, 6, pick(it.finial, twin, it.altFinial));
+      });
+    } else if (k === 'dome') {
+      const rp = rotPoint(it.x, it.y, rot), z0 = it.z || 0, r = it.r || 1.2;
+      pushVol(rp.x - r, rp.y - r, z0, rp.x + r, rp.y + r, z0 + (it.h || 1.3), () => isoDome(ctx, P, rp.x, rp.y, z0, r, it.h || 1.3, pick(it.c, twin, it.altC), dusk, it.ribs || 6, pick(it.cap, twin, it.altCap)));
+    } else if (k === 'tree') {
+      const rp = rotPoint(it.x, it.y, rot), z0 = it.z || 0, r = it.r || 0.72;
+      pushVol(rp.x - r, rp.y - r, z0, rp.x + r, rp.y + r, z0 + (it.th || 0.85) + r * 1.4, () => drawTreeObj(ctx, P, rp.x, rp.y, z0, it.th || 0.85, r, pick(it.c, twin, it.altC), dusk, pick(it.blossom, twin, it.altBlossom)));
+    } else if (k === 'pine') {
+      const rp = rotPoint(it.x, it.y, rot), z0 = it.z || 0, r = it.r || 0.62;
+      pushVol(rp.x - r, rp.y - r, z0, rp.x + r, rp.y + r, z0 + (it.h || 2.1), () => drawPineObj(ctx, P, rp.x, rp.y, z0, it.h || 2.1, r, pick(it.c, twin, it.altC), dusk, it.snow));
+    } else if (k === 'palm') {
+      const rp = rotPoint(it.x, it.y, rot), z0 = it.z || 0;
+      pushVol(rp.x - 0.5, rp.y - 0.5, z0, rp.x + 0.5, rp.y + 0.5, z0 + (it.h || 1.8), () => drawPalmObj(ctx, P, rp.x, rp.y, z0, it.h || 1.8, '#78350F', pick(it.c || '#16A34A', twin, it.altC), dusk));
+    } else if (k === 'boat') {
+      const rp = rotPoint(it.x, it.y, rot), ax = rotAxis(it.axis || 'x', rot), len = it.len || 1.7, w = len * 0.4;
+      const lx = (ax === 'x' ? len : w) * 0.5, ly = (ax === 'x' ? w : len) * 0.5;
+      pushVol(rp.x - lx, rp.y - ly, it.z, rp.x + lx, rp.y + ly, it.z + 1.5, () => drawBoatObj(ctx, P, rp.x, rp.y, it.z, len, ax, pick(it.c, twin, it.altC), pick(it.sail, twin, it.altSail), pick(it.cabin, twin, it.altCabin), dusk, time));
+    } else if (k === 'lantern') {
+      const rp = rotPoint(it.x, it.y, rot), z0 = it.z || 0;
+      pushVol(rp.x - 0.25, rp.y - 0.25, z0, rp.x + 0.25, rp.y + 0.25, z0 + (it.h || 0.8), () => drawLanternObj(ctx, P, rp.x, rp.y, z0, it.h || 0.8, pick(it.c || '#FDE047', twin, it.altC), dusk, time));
+    } else if (k === 'umb') {
+      const rp = rotPoint(it.x, it.y, rot), z0 = it.z || 0, r = it.r || 0.78;
+      pushVol(rp.x - r, rp.y - r, z0, rp.x + r, rp.y + r, z0 + 1.1, () => drawUmbrellaObj(ctx, P, rp.x, rp.y, z0, r, pick(it.a, twin, it.altA), it.b || '#FFFDF7', dusk));
+    } else if (k === 'flag') {
+      const rp = rotPoint(it.x, it.y, rot), z0 = it.z || 0;
+      pushVol(rp.x - 0.2, rp.y - 0.2, z0, rp.x + 0.2, rp.y + 0.2, z0 + (it.h || 0.7), () => drawFlagObj(ctx, P, rp.x, rp.y, z0, it.h || 0.7, pick(it.c, twin, it.altC), time));
+    } else if (k === 'box') {
+      const rb = rotBox(it.x, it.y, it.dx, it.dy, rot), z0 = it.z || 0;
+      pushVol(rb.x, rb.y, z0, rb.x + rb.dx, rb.y + rb.dy, z0 + it.dz, () => isoBox(ctx, P, rb.x, rb.y, z0, rb.dx, rb.dy, it.dz, pick(it.c, twin, it.altC), dusk, { courses: it.courses, tex: it.tex }));
+    } else if (k === 'vane') {
+      const rp = rotPoint(it.x, it.y, rot);
+      pushVol(rp.x - 0.2, rp.y - 0.2, it.z, rp.x + 0.2, rp.y + 0.2, it.z + 1.2, () => drawWindmillVanes(ctx, P, rp.x, rp.y, it.z, it.r || 1.25, pick(it.c, twin, it.altC), time));
+    } else if (k === 'custom') {
+      const rp = rotPoint(it.x, it.y, rot), z0 = it.z || 0;
+      pushVol(rp.x - 0.4, rp.y - 0.4, z0, rp.x + 0.4, rp.y + 0.4, z0 + (it.h || 1.0), () => it.draw(ctx, P, rp.x, rp.y, z0, twin, rot, dusk, time));
+    }
+  }
+  for (const v of topoSortIso(vols)) v.draw();
+
+  if (world.gulls) {
+    const gx = 398 + Math.sin(time * 0.9) * 14;
+    drawSeagull(ctx, gx, 64 + Math.cos(time * 1.4) * 4, 0.95);
+    drawSeagull(ctx, gx + 22, 76 + Math.sin(time * 1.2) * 3.5, 0.74);
+  }
+}
+
+export function drawOverlays(ctx, sourceBuf, origBuf, state, side, time) {
+  const { world, foundIds, findOrder, hintId, hintUntil, pointer, loupeActive, blinkUntil, rot, sparkles, missMark } = state;
+  const isBlinking = time < blinkUntil && side === 'twin' && Math.floor((blinkUntil - time) * 6) % 2 === 0;
+
+  if ((loupeActive || time < blinkUntil) && pointer.inside) {
+    const lx = pointer.x, ly = pointer.y, rad = 52, zoom = loupeActive ? 2.5 : 1.8;
+    const sampleBuf = isBlinking ? origBuf : sourceBuf;
 
     ctx.save();
-    // Outer soft drop shadow
-    ctx.shadowColor = 'rgba(10, 15, 25, 0.5)';
-    ctx.shadowBlur = 14;
-    ctx.shadowOffsetY = 4;
-    ctx.beginPath();
-    ctx.arc(lx, ly, rad, 0, Math.PI * 2);
-    ctx.fillStyle = '#000';
-    ctx.fill();
+    ctx.shadowColor = 'rgba(10, 15, 25, 0.52)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 4;
+    ctx.beginPath(); ctx.arc(lx, ly, rad, 0, Math.PI * 2); ctx.fillStyle = '#000'; ctx.fill();
     ctx.restore();
 
     ctx.save();
-    ctx.beginPath();
-    ctx.arc(lx, ly, rad, 0, Math.PI * 2);
-    ctx.clip();
-
+    ctx.beginPath(); ctx.arc(lx, ly, rad, 0, Math.PI * 2); ctx.clip();
     const srcRad = rad / zoom;
-    const sx = (lx - srcRad) * BUFFER_SCALE;
-    const sy = (ly - srcRad) * BUFFER_SCALE;
-    const sw = srcRad * 2 * BUFFER_SCALE;
-    const sh = srcRad * 2 * BUFFER_SCALE;
-    ctx.drawImage(sourceBuf, sx, sy, sw, sh, lx - rad, ly - rad, rad * 2, rad * 2);
-
-    // Subtle glass sheen inside lens
+    ctx.drawImage(sampleBuf, (lx - srcRad) * BUFFER_SCALE, (ly - srcRad) * BUFFER_SCALE, srcRad * 2 * BUFFER_SCALE, srcRad * 2 * BUFFER_SCALE, lx - rad, ly - rad, rad * 2, rad * 2);
     const sheen = ctx.createRadialGradient(lx - rad * 0.35, ly - rad * 0.35, 4, lx, ly, rad);
-    sheen.addColorStop(0, 'rgba(255, 255, 255, 0.22)');
-    sheen.addColorStop(0.55, 'rgba(255, 255, 255, 0.02)');
-    sheen.addColorStop(1, 'rgba(15, 23, 42, 0.14)');
-    ctx.fillStyle = sheen;
-    ctx.fillRect(lx - rad, ly - rad, rad * 2, rad * 2);
-
-    // Optical center reticle
-    ctx.strokeStyle = 'rgba(253, 224, 71, 0.85)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(lx - 10, ly);
-    ctx.lineTo(lx + 10, ly);
-    ctx.moveTo(lx, ly - 10);
-    ctx.lineTo(lx, ly + 10);
-    ctx.stroke();
+    sheen.addColorStop(0, 'rgba(255,255,255,0.22)'); sheen.addColorStop(0.55, 'rgba(255,255,255,0.02)'); sheen.addColorStop(1, 'rgba(15,23,42,0.14)');
+    ctx.fillStyle = sheen; ctx.fillRect(lx - rad, ly - rad, rad * 2, rad * 2);
+    const retCol = isBlinking ? 'rgba(52, 211, 153, 0.9)' : 'rgba(253, 224, 71, 0.85)';
+    lineSeg(ctx, { x: lx - 10, y: ly }, { x: lx + 10, y: ly }, retCol, 1);
+    lineSeg(ctx, { x: lx, y: ly - 10 }, { x: lx, y: ly + 10 }, retCol, 1);
     ctx.restore();
 
-    // Brass optical rim + 2.2x badge
     ctx.save();
-    ctx.strokeStyle = '#B45309';
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.arc(lx, ly, rad, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.strokeStyle = '#FDE047';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.arc(lx, ly, rad - 1, 0, Math.PI * 2);
-    ctx.stroke();
+    ctx.strokeStyle = isBlinking ? '#10B981' : '#B45309'; ctx.lineWidth = 4.5;
+    ctx.beginPath(); ctx.arc(lx, ly, rad, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = '#FDE047'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.arc(lx, ly, rad - 1, 0, Math.PI * 2); ctx.stroke();
 
-    ctx.fillStyle = '#181D27';
-    ctx.strokeStyle = '#FDE047';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.roundRect(lx + rad * 0.45, ly + rad * 0.56, 36, 17, 6);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#FEF08A';
-    ctx.font = 'bold 10px "Segoe UI", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('2.2×', lx + rad * 0.45 + 18, ly + rad * 0.56 + 8.5);
+    ctx.fillStyle = '#181D27'; ctx.strokeStyle = '#FDE047'; ctx.lineWidth = 1.1;
+    ctx.beginPath(); ctx.roundRect(lx + rad * 0.44, ly + rad * 0.56, 38, 17, 6); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#FEF08A'; ctx.font = 'bold 10px "Segoe UI", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(isBlinking ? 'BLINK' : `${zoom.toFixed(1)}×`, lx + rad * 0.44 + 19, ly + rad * 0.56 + 8.5);
     ctx.restore();
   }
 
-  // 2. Found Markers (inked emerald-gold numbered stamp rings on BOTH panels)
   findOrder.forEach((id, idx) => {
     const d = world.diffs.find((item) => item.id === id);
     if (!d) return;
-    const rad = Math.max(20, d.r * 0.82);
-
+    const pt = projectDiff(world.P, d, rot), rad = Math.max(17, d.r * 0.72);
     ctx.save();
-    // Soft translucent emerald fill
-    ctx.fillStyle = 'rgba(16, 185, 129, 0.14)';
-    ctx.beginPath();
-    ctx.arc(d.x, d.y, rad, 0, Math.PI * 2);
-    ctx.fill();
-
-    // White halo for contrast on dark or bright roofs
-    ctx.strokeStyle = 'rgba(255, 253, 245, 0.9)';
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.arc(d.x, d.y, rad, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // Emerald stamp ring
-    ctx.strokeStyle = '#059669';
-    ctx.lineWidth = 2.8;
-    ctx.beginPath();
-    ctx.arc(d.x, d.y, rad, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // Numbered gold-rimmed seal tag
-    const bx = d.x + rad * 0.72;
-    const by = d.y - rad * 0.72;
-    ctx.fillStyle = '#059669';
-    ctx.strokeStyle = '#FDE047';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.arc(bx, by, 10, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = '800 10.5px "Segoe UI", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(16, 185, 129, 0.14)'; ctx.beginPath(); ctx.arc(pt.x, pt.y, rad, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 253, 245, 0.9)'; ctx.lineWidth = 4.4; ctx.beginPath(); ctx.arc(pt.x, pt.y, rad, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = '#059669'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(pt.x, pt.y, rad, 0, Math.PI * 2); ctx.stroke();
+    const bx = pt.x + rad * 0.72, by = pt.y - rad * 0.72;
+    ctx.fillStyle = '#059669'; ctx.strokeStyle = '#FDE047'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(bx, by, 9.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#FFFFFF'; ctx.font = '800 9.5px "Segoe UI", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(String(idx + 1), bx, by + 0.5);
     ctx.restore();
   });
 
-  // 3. Golden Radar Hint Pulse
   if (hintId && time < hintUntil && !foundIds.has(hintId)) {
     const hd = world.diffs.find((item) => item.id === hintId);
     if (hd) {
-      const pulse = (time * 1.45) % 1;
-      const r1 = 18 + pulse * 26;
-      const r2 = 18 + ((pulse + 0.5) % 1) * 26;
+      const pt = projectDiff(world.P, hd, rot), pulse = (time * 1.45) % 1;
       ctx.save();
-      for (const [rr, alpha] of [[r1, 1 - pulse], [r2, 1 - ((pulse + 0.5) % 1)]]) {
-        ctx.strokeStyle = `rgba(250, 204, 21, ${0.95 * alpha})`;
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(hd.x, hd.y, rr, 0, Math.PI * 2);
-        ctx.stroke();
+      for (const off of [0, 0.5]) {
+        const p = (pulse + off) % 1;
+        ctx.strokeStyle = `rgba(250, 204, 21, ${0.95 * (1 - p)})`; ctx.lineWidth = 2.8;
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, 16 + p * 26, 0, Math.PI * 2); ctx.stroke();
       }
-      ctx.strokeStyle = '#F59E0B';
-      ctx.lineWidth = 2;
-      ctx.setLineDash([4, 4]);
-      ctx.beginPath();
-      ctx.arc(hd.x, hd.y, 26, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.strokeStyle = '#F59E0B'; ctx.lineWidth = 2; ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.arc(pt.x, pt.y, 24, 0, Math.PI * 2); ctx.stroke();
       ctx.restore();
     }
   }
 
-  // 4. Celebratory Sparkle Bursts
   for (const sp of sparkles) {
     const p = (time - sp.t0) / 0.75;
     if (p < 0 || p > 1) continue;
-    ctx.save();
     for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2 + sp.seed;
-      const dist = 8 + p * 34;
-      const sx = sp.x + Math.cos(a) * dist;
-      const sy = sp.y + Math.sin(a) * dist;
+      const a = (i / 8) * Math.PI * 2 + sp.seed, dist = 7 + p * 30;
       ctx.fillStyle = i % 2 === 0 ? `rgba(253, 224, 71, ${1 - p})` : `rgba(52, 211, 153, ${1 - p})`;
-      ctx.beginPath();
-      ctx.arc(sx, sy, 3.2 * (1 - p * 0.5), 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(sp.x + Math.cos(a) * dist, sp.y + Math.sin(a) * dist, 3 * (1 - p * 0.5), 0, Math.PI * 2); ctx.fill();
     }
-    ctx.restore();
   }
 
-  // 5. Miss Marker
   if (missMark && time < missMark.until) {
-    const alpha = Math.max(0, (missMark.until - time) / 0.55);
-    ctx.save();
-    ctx.strokeStyle = `rgba(239, 68, 68, ${alpha})`;
-    ctx.lineWidth = 3;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(missMark.x - 9, missMark.y - 9);
-    ctx.lineTo(missMark.x + 9, missMark.y + 9);
-    ctx.moveTo(missMark.x + 9, missMark.y - 9);
-    ctx.lineTo(missMark.x - 9, missMark.y + 9);
-    ctx.stroke();
-    ctx.restore();
+    const col = `rgba(239, 68, 68, ${Math.max(0, (missMark.until - time) / 0.55)})`;
+    lineSeg(ctx, { x: missMark.x - 8, y: missMark.y - 8 }, { x: missMark.x + 8, y: missMark.y + 8 }, col, 3);
+    lineSeg(ctx, { x: missMark.x + 8, y: missMark.y - 8 }, { x: missMark.x - 8, y: missMark.y + 8 }, col, 3);
   }
 
-  // 6. Synchronized Crosshair on both panels when pointer hovers
-  if (pointer.inside && !loupeActive) {
-    ctx.save();
-    ctx.strokeStyle = pointer.side === side ? 'rgba(24, 30, 44, 0.55)' : 'rgba(234, 179, 8, 0.85)';
-    ctx.lineWidth = 1.25;
-    ctx.beginPath();
-    ctx.arc(pointer.x, pointer.y, 12, 0, Math.PI * 2);
-    ctx.moveTo(pointer.x - 18, pointer.y);
-    ctx.lineTo(pointer.x - 6, pointer.y);
-    ctx.moveTo(pointer.x + 6, pointer.y);
-    ctx.lineTo(pointer.x + 18, pointer.y);
-    ctx.moveTo(pointer.x, pointer.y - 18);
-    ctx.lineTo(pointer.x, pointer.y - 6);
-    ctx.moveTo(pointer.x, pointer.y + 6);
-    ctx.lineTo(pointer.x, pointer.y + 18);
-    ctx.stroke();
-    ctx.restore();
+  if (pointer.inside && !loupeActive && time >= blinkUntil) {
+    const col = pointer.side === side ? 'rgba(24, 30, 44, 0.55)' : 'rgba(234, 179, 8, 0.85)';
+    ctx.strokeStyle = col; ctx.lineWidth = 1.25;
+    ctx.beginPath(); ctx.arc(pointer.x, pointer.y, 11, 0, Math.PI * 2); ctx.stroke();
+    lineSeg(ctx, { x: pointer.x - 16, y: pointer.y }, { x: pointer.x - 5, y: pointer.y }, col, 1.25);
+    lineSeg(ctx, { x: pointer.x + 5, y: pointer.y }, { x: pointer.x + 16, y: pointer.y }, col, 1.25);
+    lineSeg(ctx, { x: pointer.x, y: pointer.y - 16 }, { x: pointer.x, y: pointer.y - 5 }, col, 1.25);
+    lineSeg(ctx, { x: pointer.x, y: pointer.y + 5 }, { x: pointer.x, y: pointer.y + 16 }, col, 1.25);
   }
 }
