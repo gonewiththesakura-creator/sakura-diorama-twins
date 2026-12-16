@@ -1,4 +1,10 @@
-import { COMPASS } from './iso-engine.js';
+import { COMPASS, rotPoint } from './iso-engine.js';
+
+export const MODE_META = {
+  campaign: { label: 'CAMPAIGN', mult: 1, hints: 3 },
+  blitz: { label: '60s BLITZ', mult: 1.5, hints: 2 },
+  zen: { label: 'ZEN', mult: 0.75, hints: 5 },
+};
 
 export function formatTime(seconds) {
   const s = Math.max(0, Math.ceil(seconds));
@@ -6,16 +12,32 @@ export function formatTime(seconds) {
   return `${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }
 
+export function syncModePills(mode) {
+  document.querySelectorAll('.mode-btn').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.mode === mode);
+  });
+}
+
+export function computeStars(state, won) {
+  if (!won) return 0;
+  const acc = state.clicks === 0 ? 100 : Math.round((state.hits / state.clicks) * 100);
+  if (state.mode === 'zen') return acc >= 90 ? 3 : acc >= 70 ? 2 : 1;
+  const highTime = state.mode === 'blitz' ? 20 : 55;
+  const midTime = state.mode === 'blitz' ? 8 : 25;
+  return state.timeLeft >= highTime && acc >= 80 ? 3 : state.timeLeft >= midTime ? 2 : 1;
+}
+
 export function updateHud(els, state) {
-  const { world, foundIds, score, streak, timeLeft, hintsLeft, hintActive, loupeActive, dusk, rot, clicks, hits } = state;
+  const { world, foundIds, score, streak, timeLeft, hintsLeft, hintActive, loupeActive, dusk, rot, clicks, hits, mode } = state;
   const total = world.diffs.length;
   const found = foundIds.size;
   const remain = total - found;
   const dir = COMPASS[rot];
 
-  els.worldBadge.textContent = `${world.set} · ${String(world.index).padStart(2, '0')}/16`;
+  els.worldBadge.textContent = `${world.set} · ${String(world.index).padStart(2, '0')}/24`;
   els.sceneTitleLeft.textContent = `${String(world.index).padStart(2, '0')} · ${world.title}`;
   els.sceneSubtitleRight.textContent = world.subtitle;
+  els.modeTag.textContent = (MODE_META[mode] || MODE_META.campaign).label;
 
   els.foundCount.textContent = String(found);
   els.totalCount.textContent = String(total);
@@ -32,13 +54,21 @@ export function updateHud(els, state) {
   const acc = clicks === 0 ? 100 : Math.round((hits / clicks) * 100);
   els.accuracyBadge.textContent = `${acc}% ACC`;
 
-  els.timerVal.textContent = formatTime(timeLeft);
-  const pct = Math.max(0, Math.min(100, (timeLeft / world.duration) * 100));
+  const maxTime = mode === 'blitz' ? 60 : world.duration;
+  els.timerVal.textContent = mode === 'zen' ? '∞ ZEN' : formatTime(timeLeft);
+  const pct = mode === 'zen' ? 100 : Math.max(0, Math.min(100, (timeLeft / maxTime) * 100));
   els.timerBar.style.width = `${pct}%`;
 
-  const urgent = timeLeft <= 25 && state.phase === 'playing';
+  const urgent = mode !== 'zen' && timeLeft <= 25 && state.phase === 'playing';
   els.timerPill.classList.toggle('urgent', urgent);
   els.stageWrap.classList.toggle('urgent', urgent);
+
+  const hasBackUnfound = remain > 0 && world.diffs.some((d) => {
+    if (foundIds.has(d.id)) return false;
+    const rp = rotPoint(d.wx, d.wy, rot);
+    return rp.x + rp.y < 9.5;
+  });
+  els.turnaroundBadge.classList.toggle('hidden', !hasBackUnfound);
 
   els.compassBadge.textContent = `VIEW: ${dir}`;
   els.duskLabel.textContent = dusk ? 'Dusk' : 'Day';
@@ -91,7 +121,7 @@ export function renderDiffLog(container, latestEl, world, findOrder) {
 
 export function renderTitleChips(container, worlds, currentId, onPick) {
   container.innerHTML = '';
-  for (const idx of [0, 7, 11, 15]) {
+  for (const idx of [0, 7, 15, 23]) {
     const w = worlds[idx];
     if (!w) continue;
     const btn = document.createElement('button');
@@ -111,11 +141,13 @@ export function renderGallery(grid, progressEl, worlds, currentIndex, records, o
   grid.innerHTML = '';
   let totalFound = 0;
   let totalDiffs = 0;
+  let totalStars = 0;
 
   worlds.forEach((w, idx) => {
     totalDiffs += w.diffs.length;
     const rec = records[w.id] || { bestFound: 0, stars: 0, bestScore: 0 };
     totalFound += rec.bestFound;
+    totalStars += rec.stars;
 
     const card = document.createElement('button');
     card.type = 'button';
@@ -136,7 +168,7 @@ export function renderGallery(grid, progressEl, worlds, currentIndex, records, o
     grid.appendChild(card);
   });
 
-  progressEl.textContent = `${totalFound} / ${totalDiffs} Discovered`;
+  progressEl.textContent = `${totalFound} / ${totalDiffs} · ${totalStars} / 72 ★`;
 }
 
 export function spawnFloatPopup(layer, canvasEl, lx, ly, text, kind = 'good', pinned = false) {
@@ -155,15 +187,17 @@ export function spawnFloatPopup(layer, canvasEl, lx, ly, text, kind = 'good', pi
 }
 
 export function showSummaryModal(els, state, won) {
-  const { world, foundIds, score, timeLeft, clicks, hits, bestStreak } = state;
+  const { world, foundIds, score, timeLeft, clicks, hits, bestStreak, mode } = state;
   const acc = clicks === 0 ? 100 : Math.round((hits / clicks) * 100);
-  const stars = won ? (timeLeft >= 55 && acc >= 80 ? 3 : timeLeft >= 25 ? 2 : 1) : 0;
+  const stars = computeStars(state, won);
 
   els.summaryKicker.textContent = won ? `${world.set} · DIORAMA VERIFIED` : `${world.set} · SANDGLASS EXPIRED`;
   els.summaryHeading.textContent = won ? `${world.title} Cleared!` : `Time Up — ${foundIds.size}/${world.diffs.length} Found`;
   els.summaryStars.textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
   els.summarySub.textContent = won
-    ? `All ${world.diffs.length} architectural differences spotted with ${formatTime(timeLeft)} left.`
+    ? (mode === 'zen'
+      ? `All ${world.diffs.length} architectural differences spotted at ${acc}% accuracy.`
+      : `All ${world.diffs.length} architectural differences spotted with ${formatTime(timeLeft)} left.`)
     : `You uncovered ${foundIds.size} of ${world.diffs.length} subtle differences before dusk.`;
 
   els.summaryStats.innerHTML = `

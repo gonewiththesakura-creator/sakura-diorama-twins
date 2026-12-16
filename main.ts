@@ -1,5 +1,5 @@
 // Diorama Twins — make.fun submission entrypoint (Node 22, standard library only).
-// Validates the 12-world / 84-difference static bundle, copies game/ and screenshots/
+// Validates the 24-world / 264-difference static bundle, copies game/ and screenshots/
 // into /output (or MAKEFUN_OUTPUT_DIR), and emits deterministic dossier.json via vendor/makefun-game.ts.
 
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -44,10 +44,10 @@ function validateDioramaBundle(repoRoot: string, bundleCaps: DossierCaps): void 
   for (const rel of worldFiles) {
     const content = readFileSync(join(gameDir, rel), 'utf8');
     worldCount += (content.match(/\bmakeWorld\s*\(\s*\{/g) ?? []).length;
-    diffCount += (content.match(/\bdiffAnchor\s*\(/g) ?? []).length;
+    diffCount += (content.match(/\b(?:diffAnchor|da)\s*\(/g) ?? []).length;
   }
-  if (worldCount !== 16 || diffCount !== 176) {
-    throw new Error(`Expected 16 diorama worlds and 176 differences, found ${worldCount} worlds and ${diffCount} diffs`);
+  if (worldCount !== 24 || diffCount !== 264) {
+    throw new Error(`Expected 24 diorama worlds and 264 differences, found ${worldCount} worlds and ${diffCount} diffs`);
   }
 
   const shotsDir = join(repoRoot, 'screenshots');

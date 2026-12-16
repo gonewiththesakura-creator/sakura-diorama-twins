@@ -1,10 +1,13 @@
 import { audio } from './audio.js';
 import {
+  computeStars,
+  MODE_META,
   renderDiffLog,
   renderGallery,
   renderTitleChips,
   showSummaryModal,
   spawnFloatPopup,
+  syncModePills,
   updateHud,
 } from './hud.js';
 import {
@@ -20,8 +23,9 @@ import { LATE_WORLDS } from './worlds-late.js';
 
 export const WORLDS = [...EARLY_WORLDS, ...LATE_WORLDS];
 
-const canvasOrig = document.getElementById('canvas-original');
-const canvasTwin = document.getElementById('canvas-twin');
+const $ = (id) => document.getElementById(id);
+const canvasOrig = $('canvas-original');
+const canvasTwin = $('canvas-twin');
 const ctxOrig = canvasOrig.getContext('2d');
 const ctxTwin = canvasTwin.getContext('2d');
 
@@ -38,55 +42,25 @@ const bufCtxOrig = bufOrig.getContext('2d');
 const bufCtxTwin = bufTwin.getContext('2d');
 
 const els = {
-  worldBadge: document.getElementById('world-badge'),
-  sceneTitleLeft: document.getElementById('scene-title-left'),
-  sceneSubtitleRight: document.getElementById('scene-subtitle-right'),
-  panelHintStatus: document.getElementById('panel-hint-status'),
-  foundCount: document.getElementById('found-count'),
-  totalCount: document.getElementById('total-count'),
-  remainCount: document.getElementById('remain-count'),
-  scoreVal: document.getElementById('score-val'),
-  streakPill: document.getElementById('streak-pill'),
-  accuracyBadge: document.getElementById('accuracy-badge'),
-  timerVal: document.getElementById('timer-val'),
-  timerBar: document.getElementById('timer-bar'),
-  timerPill: document.getElementById('timer-pill'),
-  stageWrap: document.getElementById('stage-wrap'),
-  floatingLayer: document.getElementById('floating-layer'),
-  compassBadge: document.getElementById('compass-badge'),
-  btnRotLeft: document.getElementById('btn-rot-left'),
-  btnRotRight: document.getElementById('btn-rot-right'),
-  btnDusk: document.getElementById('btn-dusk'),
-  duskLabel: document.getElementById('dusk-label'),
-  hintCharges: document.getElementById('hint-charges'),
-  btnHint: document.getElementById('btn-hint'),
-  btnLoupe: document.getElementById('btn-loupe'),
-  btnMute: document.getElementById('btn-mute'),
-  muteIcon: document.getElementById('mute-icon'),
-  btnWorlds: document.getElementById('btn-worlds'),
-  diffLog: document.getElementById('diff-log'),
-  latestSpotted: document.getElementById('latest-spotted'),
-  titleOverlay: document.getElementById('title-overlay'),
-  titleWorldChips: document.getElementById('title-world-chips'),
-  btnStartPlay: document.getElementById('btn-start-play'),
-  btnOpenGallery: document.getElementById('btn-open-gallery'),
-  galleryModal: document.getElementById('gallery-modal'),
-  galleryGrid: document.getElementById('gallery-grid'),
-  archiveProgress: document.getElementById('archive-progress'),
-  btnCloseGallery: document.getElementById('btn-close-gallery'),
-  summaryModal: document.getElementById('summary-modal'),
-  summaryKicker: document.getElementById('summary-kicker'),
-  summaryHeading: document.getElementById('summary-heading'),
-  summaryStars: document.getElementById('summary-stars'),
-  summarySub: document.getElementById('summary-sub'),
-  summaryStats: document.getElementById('summary-stats'),
-  btnReplayWorld: document.getElementById('btn-replay-world'),
-  btnNextWorld: document.getElementById('btn-next-world'),
+  worldBadge: $('world-badge'), modeTag: $('mode-tag'), sceneTitleLeft: $('scene-title-left'), sceneSubtitleRight: $('scene-subtitle-right'),
+  panelHintStatus: $('panel-hint-status'), foundCount: $('found-count'), totalCount: $('total-count'), remainCount: $('remain-count'),
+  scoreVal: $('score-val'), streakPill: $('streak-pill'), accuracyBadge: $('accuracy-badge'), timerVal: $('timer-val'), timerBar: $('timer-bar'),
+  timerPill: $('timer-pill'), stageWrap: $('stage-wrap'), floatingLayer: $('floating-layer'), compassBadge: $('compass-badge'),
+  turnaroundBadge: $('turnaround-badge'), btnRotLeft: $('btn-rot-left'), btnRotRight: $('btn-rot-right'), btnDusk: $('btn-dusk'),
+  duskLabel: $('dusk-label'), hintCharges: $('hint-charges'), btnHint: $('btn-hint'), btnLoupe: $('btn-loupe'), btnMute: $('btn-mute'),
+  muteIcon: $('mute-icon'), btnWorlds: $('btn-worlds'), diffLog: $('diff-log'), latestSpotted: $('latest-spotted'),
+  titleOverlay: $('title-overlay'), titleModePills: $('title-mode-pills'), titleWorldChips: $('title-world-chips'),
+  btnStartPlay: $('btn-start-play'), btnOpenGallery: $('btn-open-gallery'), galleryModal: $('gallery-modal'),
+  galleryModePills: $('gallery-mode-pills'), galleryGrid: $('gallery-grid'), archiveProgress: $('archive-progress'),
+  btnCloseGallery: $('btn-close-gallery'), summaryModal: $('summary-modal'), summaryKicker: $('summary-kicker'),
+  summaryHeading: $('summary-heading'), summaryStars: $('summary-stars'), summarySub: $('summary-sub'),
+  summaryStats: $('summary-stats'), btnReplayWorld: $('btn-replay-world'), btnNextWorld: $('btn-next-world'),
 };
 
 const records = {};
 
 const state = {
+  mode: 'campaign',
   worldIndex: 0,
   world: WORLDS[0],
   phase: 'playing',
@@ -113,6 +87,16 @@ const state = {
   lastTickSecond: -1,
 };
 
+function refreshHud() {
+  updateHud(els, { ...state, hintActive: Boolean(state.hintId) });
+}
+
+function initialTimeFor(world, mode) {
+  if (mode === 'blitz') return 60;
+  if (mode === 'zen') return 999;
+  return world.duration;
+}
+
 function loadWorld(idx, startPlaying = true) {
   state.worldIndex = (idx + WORLDS.length) % WORLDS.length;
   state.world = WORLDS[state.worldIndex];
@@ -122,8 +106,8 @@ function loadWorld(idx, startPlaying = true) {
   state.bestStreak = 0;
   state.clicks = 0;
   state.hits = 0;
-  state.timeLeft = state.world.duration;
-  state.hintsLeft = 3;
+  state.timeLeft = initialTimeFor(state.world, state.mode);
+  state.hintsLeft = (MODE_META[state.mode] || MODE_META.campaign).hints;
   state.hintId = null;
   state.hintUntil = 0;
   state.blinkUntil = 0;
@@ -138,18 +122,26 @@ function loadWorld(idx, startPlaying = true) {
   els.galleryModal.classList.add('hidden');
   els.titleOverlay.classList.toggle('hidden', state.phase !== 'title');
 
+  syncModePills(state.mode);
   renderDiffLog(els.diffLog, els.latestSpotted, state.world, state.findOrder);
   renderTitleChips(els.titleWorldChips, WORLDS, state.world.id, (picked) => {
     loadWorld(picked, false);
   });
-  updateHud(els, state);
+  refreshHud();
+}
+
+function setMode(newMode) {
+  if (!MODE_META[newMode]) return;
+  state.mode = newMode;
+  syncModePills(newMode);
+  const keepTitle = state.phase === 'title';
+  loadWorld(state.worldIndex, !keepTitle);
 }
 
 function recordProgress(won) {
   const w = state.world;
   const prev = records[w.id] || { bestFound: 0, stars: 0, bestScore: 0 };
-  const acc = state.clicks === 0 ? 100 : Math.round((state.hits / state.clicks) * 100);
-  const stars = won ? (state.timeLeft >= 55 && acc >= 80 ? 3 : state.timeLeft >= 25 ? 2 : 1) : prev.stars;
+  const stars = computeStars(state, won);
   records[w.id] = {
     bestFound: Math.max(prev.bestFound, state.foundIds.size),
     stars: Math.max(prev.stars, stars),
@@ -160,13 +152,13 @@ function recordProgress(won) {
 function rotateTurntable(delta) {
   state.rot = (state.rot + delta + 4) % 4;
   audio.playLoupe(true);
-  updateHud(els, state);
+  refreshHud();
 }
 
 function toggleDusk() {
   state.dusk = !state.dusk;
   audio.playLoupe(state.dusk);
-  updateHud(els, state);
+  refreshHud();
 }
 
 function triggerBlink(nowSec) {
@@ -183,16 +175,17 @@ function triggerHint(nowSec) {
   state.hintId = unfound[0].id;
   state.hintUntil = nowSec + 8.0;
   audio.playHint();
-  updateHud(els, state);
+  refreshHud();
 }
 
 function toggleLoupe(explicit = null) {
   state.loupeActive = explicit !== null ? explicit : !state.loupeActive;
   audio.playLoupe(state.loupeActive);
-  updateHud(els, state);
+  refreshHud();
 }
 
 function openGallery() {
+  syncModePills(state.mode);
   renderGallery(els.galleryGrid, els.archiveProgress, WORLDS, state.worldIndex, records, (picked) => {
     loadWorld(picked, true);
   });
@@ -227,6 +220,7 @@ function handleCanvasClick(side, lx, ly, nowSec) {
   }
 
   const targetCanvas = side === 'original' ? canvasOrig : canvasTwin;
+  const mult = (MODE_META[state.mode] || MODE_META.campaign).mult;
 
   if (best) {
     state.hits += 1;
@@ -235,7 +229,7 @@ function handleCanvasClick(side, lx, ly, nowSec) {
     state.streak += 1;
     state.bestStreak = Math.max(state.bestStreak, state.streak);
 
-    const gained = 200 + (state.streak - 1) * 50;
+    const gained = Math.round((200 + (state.streak - 1) * 50) * mult);
     state.score += gained;
 
     if (state.hintId === best.id) {
@@ -252,7 +246,7 @@ function handleCanvasClick(side, lx, ly, nowSec) {
     renderDiffLog(els.diffLog, els.latestSpotted, state.world, state.findOrder);
 
     if (state.foundIds.size === state.world.diffs.length) {
-      state.score += Math.round(state.timeLeft * 10);
+      if (state.mode !== 'zen') state.score += Math.round(state.timeLeft * 10 * mult);
       state.phase = 'won';
       recordProgress(true);
       audio.playVictory();
@@ -262,16 +256,18 @@ function handleCanvasClick(side, lx, ly, nowSec) {
     }
   } else {
     state.streak = 0;
-    state.timeLeft = Math.max(0, state.timeLeft - 5);
+    if (state.mode !== 'zen') {
+      state.timeLeft = Math.max(0, state.timeLeft - 5);
+    }
     state.missMark = { x: lx, y: ly, until: nowSec + 0.55 };
     audio.playMiss();
 
     els.stageWrap.classList.remove('shake');
     void els.stageWrap.offsetWidth;
     els.stageWrap.classList.add('shake');
-    spawnFloatPopup(els.floatingLayer, targetCanvas, lx, ly - 14, '-5s MISS', 'miss');
+    spawnFloatPopup(els.floatingLayer, targetCanvas, lx, ly - 14, state.mode === 'zen' ? 'MISS' : '-5s MISS', 'miss');
 
-    if (state.timeLeft <= 0) {
+    if (state.mode !== 'zen' && state.timeLeft <= 0) {
       state.phase = 'lost';
       recordProgress(false);
       audio.playTimeUp();
@@ -279,7 +275,7 @@ function handleCanvasClick(side, lx, ly, nowSec) {
     }
   }
 
-  updateHud(els, state);
+  refreshHud();
 }
 
 function getLogicalCoords(canvasEl, clientX, clientY) {
@@ -316,7 +312,7 @@ function attachCanvasEvents(canvasEl, side) {
       state.rmbLoupe = true;
       state.loupeActive = true;
       audio.playLoupe(true);
-      updateHud(els, state);
+      refreshHud();
       return;
     }
     if (ev.button === 0) {
@@ -330,12 +326,22 @@ window.addEventListener('pointerup', (ev) => {
     state.rmbLoupe = false;
     state.loupeActive = false;
     audio.playLoupe(false);
-    updateHud(els, state);
+    refreshHud();
   }
 });
 
 attachCanvasEvents(canvasOrig, 'original');
 attachCanvasEvents(canvasTwin, 'twin');
+
+function bindModeContainer(container) {
+  if (!container) return;
+  container.addEventListener('click', (ev) => {
+    const btn = ev.target.closest('.mode-btn');
+    if (btn && btn.dataset.mode) setMode(btn.dataset.mode);
+  });
+}
+bindModeContainer(els.titleModePills);
+bindModeContainer(els.galleryModePills);
 
 els.btnRotLeft.addEventListener('click', () => rotateTurntable(-1));
 els.btnRotRight.addEventListener('click', () => rotateTurntable(1));
@@ -352,7 +358,7 @@ els.btnCloseGallery.addEventListener('click', closeGallery);
 els.btnStartPlay.addEventListener('click', () => {
   state.phase = 'playing';
   els.titleOverlay.classList.add('hidden');
-  updateHud(els, state);
+  refreshHud();
 });
 els.btnReplayWorld.addEventListener('click', () => loadWorld(state.worldIndex, true));
 els.btnNextWorld.addEventListener('click', () => loadWorld(state.worldIndex + 1, true));
@@ -384,7 +390,7 @@ window.addEventListener('keydown', (ev) => {
     if (state.phase === 'title') {
       state.phase = 'playing';
       els.titleOverlay.classList.add('hidden');
-      updateHud(els, state);
+      refreshHud();
     } else {
       triggerBlink(performance.now() / 1000);
     }
@@ -392,7 +398,7 @@ window.addEventListener('keydown', (ev) => {
     ev.preventDefault();
     state.phase = 'playing';
     els.titleOverlay.classList.add('hidden');
-    updateHud(els, state);
+    refreshHud();
   }
 });
 
@@ -416,7 +422,7 @@ function applyQueryShot() {
     state.timeLeft = 112;
     state.frozenTime = 2.2;
     renderDiffLog(els.diffLog, els.latestSpotted, state.world, state.findOrder);
-    updateHud(els, state);
+    refreshHud();
   } else if (shot === 'canal-hunt') {
     loadWorld(7, true); // Venetian Book Quay (Set II, 10 diffs)
     ['w8-finial', 'w8-awning', 'w8-shutter', 'w8-lamp', 'w8-gondola'].forEach((id) => {
@@ -432,14 +438,14 @@ function applyQueryShot() {
     const pt = projectDiff(state.world.P, state.world.diffs[8], 0);
     state.pointer = { x: 412, y: 268, inside: true, side: 'twin' };
     renderDiffLog(els.diffLog, els.latestSpotted, state.world, state.findOrder);
-    updateHud(els, state);
+    refreshHud();
     requestAnimationFrame(() => {
       spawnFloatPopup(els.floatingLayer, canvasTwin, pt.x, pt.y - 24, '+400 · STREAK ×5!', 'good', true);
     });
   } else if (shot === 'loupe-turntable') {
-    loadWorld(11, true); // Terracotta Cliff Monastery (Set III · 12 diffs) rotated SW!
+    loadWorld(17, true); // Canal Lock Apothecary (Set V · 12 diffs) rotated SW!
     state.rot = 2; // VIEW: SW
-    ['w12-dome', 'w12-roof', 'w12-lamp', 'w12-amphora'].forEach((id) => {
+    ['w18-lamp', 'w18-shutter', 'w18-pane', 'w18-tree'].forEach((id) => {
       state.foundIds.add(id);
       state.findOrder.push(id);
     });
@@ -450,12 +456,11 @@ function applyQueryShot() {
     state.hintsLeft = 2;
     state.timeLeft = 82;
     state.frozenTime = 1.6;
-    const clockDiff = state.world.diffs.find((d) => d.id === 'w12-clock');
-    const hintDiff = state.world.diffs.find((d) => d.id === 'w12-awning');
-    if (clockDiff) {
-      // Point 2.5x Loupe directly onto the rotated 'N' clockface visible at VIEW: SW
-      const cpt = projectDiff(state.world.P, { ...clockDiff, wy: 1.18 }, state.rot);
-      state.pointer = { x: cpt.x, y: cpt.y, inside: true, side: 'twin' };
+    const finialDiff = state.world.diffs.find((d) => d.id === 'w18-finial');
+    const hintDiff = state.world.diffs.find((d) => d.id === 'w18-barge');
+    if (finialDiff) {
+      const fpt = projectDiff(state.world.P, finialDiff, state.rot);
+      state.pointer = { x: fpt.x, y: fpt.y, inside: true, side: 'twin' };
     }
     state.loupeActive = true;
     if (hintDiff) {
@@ -463,9 +468,9 @@ function applyQueryShot() {
       state.hintUntil = 99;
     }
     renderDiffLog(els.diffLog, els.latestSpotted, state.world, state.findOrder);
-    updateHud(els, state);
+    refreshHud();
   } else if (shot === 'after-ten-urgent') {
-    loadWorld(15, true); // Skyship Drydock Atelier (Set IV · 14 diffs) in Lantern Dusk!
+    loadWorld(23, true); // Skyship Drydock Atelier (Set VI · 14 diffs) in Lantern Dusk!
     state.dusk = true;
     const foundList = [
       'w16-envelope', 'w16-gondola', 'w16-flag', 'w16-crane',
@@ -485,7 +490,7 @@ function applyQueryShot() {
     state.frozenTime = 2.0;
     state.pointer = { x: 432, y: 245, inside: true, side: 'original' };
     renderDiffLog(els.diffLog, els.latestSpotted, state.world, state.findOrder);
-    updateHud(els, state);
+    refreshHud();
   } else {
     loadWorld(0, true);
   }
@@ -496,7 +501,7 @@ function loop(now) {
   const dt = Math.min(0.05, (now - lastFrame) / 1000);
   lastFrame = now;
 
-  if (state.frozenTime === null && state.phase === 'playing' && els.galleryModal.classList.contains('hidden')) {
+  if (state.mode !== 'zen' && state.frozenTime === null && state.phase === 'playing' && els.galleryModal.classList.contains('hidden')) {
     state.timeLeft = Math.max(0, state.timeLeft - dt);
     const sec = Math.ceil(state.timeLeft);
     if (sec <= 12 && sec > 0 && sec !== state.lastTickSecond) {
@@ -509,16 +514,15 @@ function loop(now) {
       audio.playTimeUp();
       showSummaryModal(els, state, false);
     }
-    updateHud(els, state);
+    refreshHud();
   }
 
   const animTime = state.frozenTime !== null ? state.frozenTime : now / 1000;
   if (state.hintId && animTime >= state.hintUntil) {
     state.hintId = null;
-    updateHud(els, state);
+    refreshHud();
   }
 
-  // Render both offscreen buffers first so Blink Compare can sample origBuf cleanly
   bufCtxOrig.setTransform(BUFFER_SCALE, 0, 0, BUFFER_SCALE, 0, 0);
   bufCtxOrig.clearRect(0, 0, LOGICAL_W, LOGICAL_H);
   renderDioramaScene(bufCtxOrig, state.world, 'original', state.rot, state.dusk, animTime, state.world.P);
@@ -544,18 +548,20 @@ window.__DIORAMA_API__ = {
   getWorlds: () => WORLDS.map((w) => ({ id: w.id, index: w.index, title: w.title, set: w.set, diffs: w.diffs })),
   getRotatedDiffs: (wi, rot = 0) => WORLDS[wi].diffs.map((d) => ({ ...d, ...projectDiff(WORLDS[wi].P, d, rot) })),
   loadWorld: (idx) => loadWorld(idx, true),
+  setMode: (m) => setMode(m),
   setRot: (r) => {
     state.rot = ((r % 4) + 4) % 4;
-    updateHud(els, state);
+    refreshHud();
   },
   setDusk: (val) => {
     state.dusk = Boolean(val);
-    updateHud(els, state);
+    refreshHud();
   },
   freezeAt: (t) => {
     state.frozenTime = t;
   },
   getState: () => ({
+    mode: state.mode,
     worldIndex: state.worldIndex,
     worldId: state.world.id,
     phase: state.phase,

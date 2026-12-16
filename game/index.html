@@ -3,12 +3,11 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Diorama Twins — Sunlit 2.5D Rotating Spot the Difference</title>
+  <title>Diorama Twins — 24 Rotating 2.5D Spot-the-Difference Worlds</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <div id="app" class="app-shell">
-    <!-- Top Gallery Header -->
     <header class="topbar">
       <div class="brand-group">
         <div class="brand-seal" aria-hidden="true">
@@ -20,9 +19,9 @@
         </div>
         <div class="brand-text">
           <span class="brand-title">DIORAMA TWINS</span>
-          <span id="world-badge" class="world-badge">SET I · 01/16</span>
+          <span id="world-badge" class="world-badge">SET I · 01/24</span>
         </div>
-        <button id="btn-worlds" class="hdr-btn" type="button" title="Browse All 16 Worlds (G)">
+        <button id="btn-worlds" class="hdr-btn" type="button" title="24-World Archive (G)">
           <span class="keycap">G</span> Worlds
         </button>
       </div>
@@ -35,6 +34,7 @@
         </div>
 
         <div class="stat-pill">
+          <span id="mode-tag" class="mode-tag">CAMPAIGN</span>
           <span class="stat-label">PTS</span>
           <strong id="score-val">0</strong>
           <span id="streak-pill" class="streak-pill hidden">STREAK ×2</span>
@@ -52,6 +52,7 @@
           <button id="btn-rot-left" class="tt-btn" type="button" title="Rotate Counter-Clockwise (Q)"><span class="keycap">Q</span> ↺</button>
           <span id="compass-badge" class="compass-badge">VIEW: NE</span>
           <button id="btn-rot-right" class="tt-btn" type="button" title="Rotate Clockwise (E)">↻ <span class="keycap">E</span></button>
+          <span id="turnaround-badge" class="turnaround-badge hidden" title="Unfound details sit on the far side — press Q/E to swing them forward!">↻ Turnaround</span>
         </div>
         <button id="btn-dusk" class="hdr-btn dusk-btn" type="button" title="Toggle Day / Lantern Dusk (L)">
           <span class="keycap">L</span> <span id="dusk-label">Day</span>
@@ -68,7 +69,6 @@
       </div>
     </header>
 
-    <!-- Twin Diorama Viewport Stage -->
     <main id="stage-wrap" class="stage-wrap">
       <div id="floating-layer" class="floating-layer" aria-hidden="true"></div>
 
@@ -92,7 +92,7 @@
       <section class="panel-card" id="card-twin">
         <div class="panel-head">
           <span class="panel-tag tag-twin">TWIN</span>
-          <span id="scene-subtitle-right" class="scene-name">Harbor roofs, pier boats &amp; spinning sails</span>
+          <span id="scene-subtitle-right" class="scene-name">Windmill sails, harbor cottages, timber pier &amp; boats</span>
           <span id="accuracy-badge" class="panel-meta acc-badge">100% ACC</span>
         </div>
         <div class="canvas-frame">
@@ -100,24 +100,29 @@
         </div>
       </section>
 
-      <!-- Sleek Translucent Cover Ribbon -->
       <div id="title-overlay" class="title-overlay hidden">
         <div class="title-ribbon">
           <div class="title-ribbon-left">
-            <div class="title-kicker">SUNLIT 2.5D ROTATING DIORAMA SPOT-THE-DIFFERENCE</div>
+            <div class="title-kicker">24 ROTATING WORLDS · 264 DIFFERENCES · 6 SETS · 72 STARS</div>
             <h1 class="title-heading">Diorama Twins</h1>
-            <p class="title-desc">Rotate both 2.5D worlds with <strong>[Q]/[E]</strong>, toggle <strong>[L] Lantern Dusk</strong>, and uncover <strong>176 differences</strong> across <strong>16 miniature worlds</strong>.</p>
+            <p class="title-desc">Rotate with <strong>[Q]/[E]</strong>, toggle <strong>[L] Lantern Dusk</strong>, zoom <strong>[Z] 2.5×</strong> &amp; blink with <strong>[Space]</strong>.</p>
           </div>
-          <div class="title-ribbon-worlds" id="title-world-chips"></div>
+          <div class="title-mid-col">
+            <div class="mode-pills" id="title-mode-pills">
+              <button type="button" class="mode-btn active" data-mode="campaign">Campaign</button>
+              <button type="button" class="mode-btn" data-mode="blitz">60s Blitz</button>
+              <button type="button" class="mode-btn" data-mode="zen">Zen</button>
+            </div>
+            <div class="title-ribbon-worlds" id="title-world-chips"></div>
+          </div>
           <div class="title-ribbon-actions">
             <button id="btn-start-play" class="cta-primary" type="button">Start Inspection</button>
-            <button id="btn-open-gallery" class="cta-secondary" type="button">16 Worlds · 4 Sets</button>
+            <button id="btn-open-gallery" class="cta-secondary" type="button">24 Worlds · 6 Sets</button>
           </div>
         </div>
       </div>
     </main>
 
-    <!-- Bottom Archival Difference Log -->
     <footer class="bottom-bar">
       <div class="log-head">
         <span class="log-label">DIFFERENCE LOG</span>
@@ -134,16 +139,20 @@
     </footer>
   </div>
 
-  <!-- World Gallery Modal -->
   <div id="gallery-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="gallery-title">
     <div class="modal-card gallery-card">
       <div class="modal-head">
         <div>
-          <div class="modal-kicker">16 ROTATING MINIATURE WORLDS · 176 HANDCRAFTED DIFFERENCES</div>
-          <h2 id="gallery-title">Diorama Archive &amp; Set Select</h2>
+          <div class="modal-kicker">24 ROTATING WORLDS · 264 DIFFERENCES · 6 SETS · 72 STARS</div>
+          <h2 id="gallery-title">Diorama Archive &amp; Mode Select</h2>
         </div>
         <div class="modal-head-right">
-          <span id="archive-progress" class="archive-progress">0 / 176 Discovered</span>
+          <div class="mode-pills" id="gallery-mode-pills">
+            <button type="button" class="mode-btn active" data-mode="campaign">Campaign</button>
+            <button type="button" class="mode-btn" data-mode="blitz">60s Blitz</button>
+            <button type="button" class="mode-btn" data-mode="zen">Zen</button>
+          </div>
+          <span id="archive-progress" class="archive-progress">0 / 264 · 0 / 72 ★</span>
           <button id="btn-close-gallery" class="close-btn" type="button" aria-label="Close">✕</button>
         </div>
       </div>
@@ -151,7 +160,6 @@
     </div>
   </div>
 
-  <!-- Round Complete / Time Up Modal -->
   <div id="summary-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="summary-heading">
     <div class="modal-card summary-card">
       <div id="summary-kicker" class="modal-kicker">INSPECTION COMPLETE</div>

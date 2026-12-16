@@ -1,615 +1,363 @@
-import { createProjector, diffAnchor, isoBox, poly } from './iso-engine.js';
-
-function makeWorld(cfg) {
-  const P = createProjector(280, 108, 22.6);
-  return { ...cfg, P, diffs: cfg.buildDiffs(P) };
-}
+import { makeWorld, da, wt, pd, isoBox, poly, B, C, Dm, T, Pn, Pl, Bt, Lt, U, Fg, Bx, Vn, Aw, Wn, Dr, Ck } from './iso-engine.js';
 
 export const LATE_WORLDS = [
-  // 9. Desert Oasis Observatory (Set III · 12 diffs)
   makeWorld({
-    id: 'desert-observatory',
-    index: 9,
-    title: 'Desert Oasis Observatory',
-    set: 'SET III',
-    setLabel: 'Horizons & Citadels',
-    subtitle: 'Sandstone citadel, brass telescope dome & cerulean oasis',
-    duration: 145,
-    palette: {
-  skyTop: '#64B5E5',
-  skyMid: '#BDE2F4',
-  skyBot: '#FCE2B8',
-  swatch: 'linear-gradient(90deg, #F59E0B, #0EA5E9, #B45309)',
-    },
-    plinth: { top: '#EBD09E', earth1: '#C99B63', earth2: '#8B5E34' },
-    waters: [{ x: 5.6, y: 6.2, w: 5.2, d: 4.8, depth: 0.54, shallow: '#38BDF8', deep: '#0284C7', rim: '#DEC18E' }],
-    pads: [
-  { x: 0.4, y: 0.4, w: 11.2, d: 5.4, c: '#E6C68E', tex: 'tile' },
-  { x: 0.4, y: 5.8, w: 4.8, d: 5.8, c: '#E2BE84', tex: 'cobble' },
-    ],
-    items: [
-  { k: 'bldg', x: 2.6, y: 1.3, dx: 4.8, dy: 3.1, z: 0.1, dz: 2.2, c: '#E7C896', rType: 'flat', courses: 4, feats: [
-    { t: 'door', f: 'S', x: 5.0, y: 4.4, c: '#7C2D12' },
-    { t: 'win', f: 'S', x: 3.4, y: 4.4, z: 1.0, shutter: '#0284C7', altShutter: '#DC2626' },
-  ]},
-  { k: 'dome', x: 5.0, y: 2.8, z: 2.3, r: 1.35, h: 1.45, c: '#B45309', cap: '#FDE047' },
-  { k: 'custom', x: 5.2, y: 2.9, z: 3.4, h: 0.9, draw: (ctx, P, rx, ry, rz, twin) => {
-    const b = P.p(rx, ry, rz);
-    const t = twin ? P.p(rx + 0.85, ry + 0.35, rz + 0.85) : P.p(rx + 1.05, ry - 0.1, rz + 0.3);
-    ctx.strokeStyle = '#F59E0B';
-    ctx.lineWidth = 4.6;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(b.x, b.y);
-    ctx.lineTo(t.x, t.y);
-    ctx.stroke();
-  }},
-  { k: 'flag', x: 2.9, y: 4.1, z: 2.3, h: 0.9, c: '#0D9488', only: 'orig' },
-  { k: 'bldg', x: 0.8, y: 1.2, dx: 1.5, dy: 1.5, z: 0.1, dz: 3.2, c: '#DFBD85', roof: '#0F766E', rType: 'pyr', rh: 0.95, finial: '#FDE047', altFinial: null },
-  { k: 'bldg', x: 8.2, y: 1.5, dx: 2.6, dy: 2.4, z: 0.1, dz: 1.75, c: '#E4C28E', roof: '#D97706', rh: 0.65, axis: 'x', feats: [
-    { t: 'awn', f: 'S', x: 9.5, y: 3.9, z: 1.05, w: 1.9, a: '#DC2626', altA: '#3730A3', b: '#FDE047' },
-    { t: 'win', f: 'E', x: 10.8, y: 2.7, z: 0.9, shutter: '#0F766E', altShutter: '#DC2626' },
-  ]},
-  { k: 'cyl', x: 1.2, y: 5.0, z: 0.1, r: 0.28, h: 0.72, c: '#B45309', top: '#F59E0B', only: 'orig' },
-  { k: 'box', x: 1.8, y: 7.4, dx: 0.9, dy: 0.9, z: 0.1, dz: 0.55, c: '#D7B279' },
-  { k: 'custom', x: 2.25, y: 7.85, z: 0.95, h: 0.5, only: 'orig', draw: (ctx, P, rx, ry, rz) => {
-    const ap = P.p(rx, ry, rz);
-    ctx.strokeStyle = '#F59E0B';
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.arc(ap.x, ap.y, 8.5, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.ellipse(ap.x, ap.y, 8.5, 3.6, 0.4, 0, Math.PI * 2);
-    ctx.stroke();
-  }},
-  { k: 'umb', x: 4.1, y: 8.6, z: 0.1, r: 0.78, a: '#B45309', altA: '#0D9488' },
-  { k: 'custom', x: 7.0, y: 8.0, z: -0.15, h: 0.2, only: 'orig', draw: (ctx, P, rx, ry, rz) => {
-    const op = P.p(rx, ry, rz);
-    ctx.fillStyle = '#15803D';
-    ctx.beginPath();
-    ctx.ellipse(op.x, op.y, 9.5, 5, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#F43F5E';
-    ctx.beginPath();
-    ctx.arc(op.x, op.y - 3, 4, 0, Math.PI * 2);
-    ctx.fill();
-  }},
-  { k: 'boat', x: 9.2, y: 9.2, z: -0.22, len: 1.65, axis: 'x', c: '#78350F', sail: '#FEF3C7' },
-  { k: 'palm', x: 1.4, y: 10.2, z: 0.1, h: 1.9, c: '#16A34A' },
-  { k: 'palm', x: 10.6, y: 6.8, z: 0.1, h: 1.85, c: '#16A34A', altC: '#D97706' },
-  { k: 'lantern', x: 8.1, y: 5.5, z: 0.1, h: 0.85, c: '#FDE047', altC: '#22D3EE' },
-    ],
-    buildDiffs: (P) => [
-  diffAnchor(P, 1.55, 1.95, 4.35, 22, 'w9-minaret', 'Minaret Finial', 'Prop'),
-  diffAnchor(P, 10.8, 2.7, 1.2, 24, 'w9-dome', 'Pavilion Shutters', 'Color'),
-  diffAnchor(P, 5.8, 2.95, 3.65, 32, 'w9-scope', 'Brass Telescope', 'Geometry'),
-  diffAnchor(P, 2.9, 4.1, 2.8, 22, 'w9-flag', 'Citadel Pennant', 'Prop'),
-  diffAnchor(P, 3.4, 4.4, 1.25, 22, 'w9-shutter', 'Citadel Shutters', 'Color'),
-  diffAnchor(P, 9.5, 4.15, 1.15, 30, 'w9-carpet', 'Bazaar Canopy', 'Color'),
-  diffAnchor(P, 1.2, 5.0, 0.45, 22, 'w9-jar', 'Water Jar', 'Prop'),
-  diffAnchor(P, 2.25, 7.85, 0.95, 22, 'w9-astro', 'Brass Astrolabe', 'Prop'),
-  diffAnchor(P, 4.1, 8.6, 0.85, 24, 'w9-umb', 'Oasis Parasol', 'Color'),
-  diffAnchor(P, 7.0, 8.0, -0.1, 23, 'w9-lotus', 'Oasis Lotus', 'Prop'),
-  diffAnchor(P, 8.1, 5.5, 0.85, 22, 'w9-lamp', 'Terrace Lamp', 'Color'),
-  diffAnchor(P, 10.6, 6.8, 1.5, 30, 'w9-palm', 'Date Palm', 'Color'),
-    ],
-  }),
-
-  // 10. Autumn Pagoda Garden (Set III · 12 diffs)
-  makeWorld({
-    id: 'autumn-pagoda',
-    index: 10,
-    title: 'Autumn Pagoda Garden',
-    set: 'SET III',
-    setLabel: 'Horizons & Citadels',
-    subtitle: 'Three-tier crimson pagoda, koi bridge & zen rock court',
-    duration: 145,
-    palette: {
-  skyTop: '#9EC5E0',
-  skyMid: '#E6E2DC',
-  skyBot: '#FCE2C4',
-  swatch: 'linear-gradient(90deg, #DC2626, #F97316, #0D9488)',
-    },
-    plinth: { top: '#B5BA78', earth1: '#8E795E', earth2: '#574939' },
-    waters: [{ x: 4.8, y: 5.5, w: 4.0, d: 5.2, depth: 0.52, shallow: '#2DD4BF', deep: '#0F766E', rim: '#CBD5E1' }],
-    pads: [
-  { x: 0.4, y: 0.4, w: 11.2, d: 4.8, c: '#C6C5A2', tex: 'cobble' },
-  { x: 9.0, y: 6.2, w: 2.5, d: 4.8, c: '#E2E8F0', tex: 'tile' },
-    ],
-    items: [
-  { k: 'bldg', x: 3.8, y: 1.2, dx: 2.8, dy: 2.8, z: 0.1, dz: 1.3, c: '#B91C1C', roof: '#334155', rType: 'pyr', rh: 0.65 },
-  { k: 'bldg', x: 4.15, y: 1.55, dx: 2.1, dy: 2.1, z: 1.65, dz: 1.05, c: '#DC2626', roof: '#334155', rType: 'pyr', rh: 0.6 },
-  { k: 'bldg', x: 4.5, y: 1.9, dx: 1.4, dy: 1.4, z: 2.95, dz: 0.9, c: '#EF4444', roof: '#1E293B', rType: 'pyr', rh: 0.72, finial: '#FBBF24', altFinial: null },
-  { k: 'lantern', x: 4.5, y: 4.15, z: 1.4, h: 0.55, c: '#FDE047', altC: '#34D399' },
-  { k: 'bldg', x: 8.2, y: 1.5, dx: 2.5, dy: 2.5, z: 0.1, dz: 1.5, c: '#F2E5CD', roof: '#475569', rType: 'pyr', rh: 0.85, feats: [
-    { t: 'win', f: 'S', x: 9.45, y: 4.0, z: 0.35, w: 1.2, h: 0.9, glass: '#FDE68A', altGlass: '#0F766E' },
-  ]},
-  { k: 'bldg', x: 0.9, y: 1.4, dx: 2.2, dy: 2.2, z: 0.1, dz: 1.4, c: '#EFE2C8', roof: '#78350F', rh: 0.75, axis: 'x', feats: [
-    { t: 'door', f: 'S', x: 1.6, y: 3.6, c: '#5C3A21', altC: '#0D9488' },
-  ]},
-  { k: 'tree', x: 1.8, y: 5.8, z: 0.1, r: 0.85, c: '#EA580C', altC: '#EAB308' },
-  { k: 'tree', x: 10.4, y: 7.4, z: 0.1, r: 0.72, c: '#D97706', blossom: '#FEF08A', altBlossom: null },
-  { k: 'box', x: 4.6, y: 7.1, dx: 4.4, dy: 1.25, z: 0.25, dz: 0.3, c: '#9A3412' },
-  { k: 'lantern', x: 6.8, y: 7.25, z: 0.55, h: 0.5, c: '#FDE047', only: 'orig' },
-  { k: 'boat', x: 6.7, y: 9.7, z: -0.22, len: 1.65, axis: 'x', c: '#78350F', cabin: '#FDE047', altCabin: null },
-  { k: 'box', x: 9.6, y: 8.8, dx: 0.55, dy: 0.55, z: 0.1, dz: 0.58, c: '#64748B', only: 'orig' },
-  { k: 'bldg', x: 9.52, y: 8.72, dx: 0.71, dy: 0.71, z: 0.68, dz: 0.04, c: '#475569', roof: '#475569', rType: 'pyr', rh: 0.3, only: 'orig' },
-  { k: 'box', x: 2.2, y: 9.6, dx: 0.26, dy: 0.26, z: 0.1, dz: 1.55, c: '#DC2626' },
-  { k: 'box', x: 3.7, y: 9.6, dx: 0.26, dy: 0.26, z: 0.1, dz: 1.55, c: '#DC2626' },
-  { k: 'box', x: 1.95, y: 9.55, dx: 2.25, dy: 0.36, z: 1.48, dz: 0.22, c: '#B91C1C' },
-  { k: 'box', x: 2.9, y: 9.53, dx: 0.36, dy: 0.4, z: 1.18, dz: 0.34, c: '#F59E0B', only: 'orig' },
-  { k: 'umb', x: 7.3, y: 1.4, z: 0.1, r: 0.75, a: '#B91C1C', altA: '#0D9488' },
-  { k: 'flag', x: 7.4, y: 4.3, z: 0.1, h: 1.0, c: '#EA580C', only: 'orig' },
-    ],
-    buildDiffs: (P) => [
-  diffAnchor(P, 5.2, 2.6, 4.7, 22, 'w10-spire', 'Pagoda Spire', 'Prop'),
-  diffAnchor(P, 4.5, 4.15, 1.9, 22, 'w10-lantern', 'Eaves Lantern', 'Color'),
-  diffAnchor(P, 1.6, 3.6, 0.5, 24, 'w10-gate', 'Gatehouse Door', 'Color'),
-  diffAnchor(P, 9.45, 4.0, 0.8, 24, 'w10-shoji', 'Shoji Screen', 'Color'),
-  diffAnchor(P, 7.4, 4.3, 1.0, 22, 'w10-flag', 'Court Banner', 'Prop'),
-  diffAnchor(P, 1.8, 5.8, 1.4, 26, 'w10-maple', 'Maple Canopy', 'Color'),
-  diffAnchor(P, 10.4, 7.4, 1.35, 23, 'w10-ginkgo', 'Ginkgo Blooms', 'Prop'),
-  diffAnchor(P, 6.8, 7.25, 0.95, 22, 'w10-bridge', 'Bridge Post', 'Prop'),
-  diffAnchor(P, 6.7, 9.7, 0.15, 24, 'w10-boat', 'Pond Skiff', 'Prop'),
-  diffAnchor(P, 9.88, 9.08, 0.55, 22, 'w10-zen', 'Zen Stone Lamp', 'Prop'),
-  diffAnchor(P, 3.08, 9.73, 1.35, 22, 'w10-torii', 'Torii Plaque', 'Prop'),
-  diffAnchor(P, 7.3, 1.4, 0.85, 24, 'w10-umb', 'Tea Parasol', 'Color'),
-    ],
-  }),
-
-  // 11. Winter Mountain Chalet (Set III · 12 diffs)
-  makeWorld({
-    id: 'winter-chalet',
-    index: 11,
-    title: 'Winter Mountain Chalet',
-    set: 'SET III',
-    setLabel: 'Horizons & Citadels',
-    subtitle: 'Alpine ski lodge, frozen skating pond & snow-dusted pines',
-    duration: 145,
-    palette: {
-  skyTop: '#7BA9D1',
-  skyMid: '#CBE0F2',
-  skyBot: '#F7EFE8',
-  swatch: 'linear-gradient(90deg, #E2E8F0, #38BDF8, #DC2626)',
-    },
-    plinth: { top: '#F1F5F9', earth1: '#94A3B8', earth2: '#475569' },
-    waters: [{ x: 6.4, y: 6.4, w: 4.5, d: 4.4, depth: 0.28, shallow: '#BAE6FD', deep: '#7DD3FC', rim: '#E2E8F0' }],
-    pads: [{ x: 1.0, y: 5.5, w: 4.6, d: 5.4, c: '#DCE4EE', tex: 'plank' }],
-    items: [
-  { k: 'pine', x: 1.4, y: 2.3, z: 0.1, h: 2.8, r: 0.78, c: '#1E6B52', snow: true },
-  { k: 'box', x: 1.32, y: 2.22, dx: 0.18, dy: 0.18, z: 2.95, dz: 0.22, c: '#FACC15', only: 'orig' },
-  { k: 'bldg', x: 3.1, y: 2.2, dx: 3.8, dy: 3.4, z: 0.1, dz: 2.1, c: '#9A5B32', roof: '#E2E8F0', rh: 1.3, axis: 'y', courses: 4, feats: [
-    { t: 'door', f: 'S', x: 4.6, y: 5.6, c: '#451A03' },
-    { t: 'win', f: 'S', x: 5.9, y: 5.6, z: 0.7, glass: '#FDE68A', shutter: '#15803D', altShutter: '#B91C1C' },
-  ]},
-  { k: 'box', x: 5.8, y: 2.45, dx: 0.54, dy: 0.54, z: 2.95, dz: 0.95, c: '#64748B' },
-  { k: 'box', x: 5.72, y: 2.37, dx: 0.7, dy: 0.7, z: 3.9, dz: 0.18, c: '#D97706', only: 'orig' },
-  { k: 'custom', x: 5.0, y: 5.62, z: 2.35, h: 0.4, only: 'orig', draw: (ctx, P, rx, ry, rz) => {
-    const wp = P.p(rx, ry, rz);
-    ctx.strokeStyle = '#15803D';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.arc(wp.x, wp.y, 7.2, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.fillStyle = '#EF4444';
-    ctx.beginPath();
-    ctx.arc(wp.x, wp.y + 6.8, 2.5, 0, Math.PI * 2);
-    ctx.fill();
-  }},
-  { k: 'bldg', x: 7.9, y: 1.8, dx: 2.3, dy: 2.2, z: 0.1, dz: 1.45, c: '#A6683C', roof: '#CBD5E1', rh: 0.7, axis: 'x', feats: [
-    { t: 'win', f: 'S', x: 9.05, y: 4.0, z: 0.55, glass: '#FDE68A' },
-  ]},
-  { k: 'flag', x: 9.05, y: 2.9, z: 2.25, h: 0.7, c: '#DC2626', altC: '#2563EB' },
-  { k: 'custom', x: 8.6, y: 4.02, z: 0.1, h: 1.2, only: 'orig', draw: (ctx, P, rx, ry, rz) => {
-    for (const ox of [-0.15, 0.15]) {
-      const b = P.p(rx + ox, ry, rz);
-      const t = P.p(rx + ox, ry, rz + 1.15);
-      ctx.strokeStyle = '#DC2626';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(b.x, b.y);
-      ctx.lineTo(t.x, t.y);
-      ctx.stroke();
-    }
-  }},
-  { k: 'bldg', x: 1.1, y: 6.2, dx: 1.8, dy: 1.8, z: 0.1, dz: 1.6, c: '#8B5A3C', roof: '#E2E8F0', rType: 'pyr', rh: 0.75, feats: [
-    { t: 'clock', f: 'S', x: 2.0, y: 8.02, z: 1.0, r: 0.34, hDeg: 270, altH: 60, mDeg: 0, altM: 180 },
-  ]},
-  { k: 'lantern', x: 3.3, y: 6.4, z: 0.1, h: 0.95, c: '#FBBF24', altC: '#22D3EE' },
-  { k: 'box', x: 2.6, y: 9.6, dx: 1.35, dy: 0.78, z: 0.12, dz: 0.42, c: '#DC2626', altC: '#0D9488' },
-  { k: 'custom', x: 5.1, y: 9.8, z: 0.1, h: 1.0, draw: (ctx, P, rx, ry, rz, twin) => {
-    const s1 = P.p(rx, ry, rz + 0.24);
-    const s2 = P.p(rx, ry, rz + 0.68);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.strokeStyle = '#94A3B8';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.arc(s1.x, s1.y, 8, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(s2.x, s2.y, 5.8, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.strokeStyle = twin ? '#2563EB' : '#F43F5E';
-    ctx.lineWidth = 3.2;
-    ctx.beginPath();
-    ctx.moveTo(s2.x - 5, s2.y + 4);
-    ctx.lineTo(s2.x + 6, s2.y + 4);
-    ctx.stroke();
-  }},
-  { k: 'box', x: 8.2, y: 8.3, dx: 0.95, dy: 0.58, z: -0.04, dz: 0.22, c: '#B45309', only: 'orig' },
-  { k: 'pine', x: 10.6, y: 5.2, z: 0.1, h: 1.85, r: 0.55, c: '#1E6B52', snow: true },
-    ],
-    buildDiffs: (P) => [
-  diffAnchor(P, 1.4, 2.3, 3.05, 22, 'w11-star', 'Pine Star', 'Prop'),
-  diffAnchor(P, 6.07, 2.72, 3.95, 22, 'w11-chimney', 'Chimney Cap', 'Prop'),
-  diffAnchor(P, 5.0, 5.62, 2.35, 22, 'w11-wreath', 'Gable Wreath', 'Prop'),
-  diffAnchor(P, 5.9, 5.6, 0.95, 22, 'w11-shutter', 'Chalet Shutters', 'Color'),
-  diffAnchor(P, 9.05, 2.9, 2.6, 22, 'w11-flag', 'Shed Pennant', 'Color'),
-  diffAnchor(P, 8.6, 4.02, 0.7, 22, 'w11-skis', 'Ski Rack', 'Prop'),
-  diffAnchor(P, 2.0, 8.02, 1.0, 22, 'w11-clock', 'Tower Clock', 'Geometry'),
-  diffAnchor(P, 3.3, 6.4, 0.95, 22, 'w11-lamp', 'Porch Lantern', 'Color'),
-  diffAnchor(P, 3.28, 9.99, 0.35, 24, 'w11-sleigh', 'Porch Sleigh', 'Color'),
-  diffAnchor(P, 5.1, 9.8, 0.78, 22, 'w11-snowman', 'Snowman Scarf', 'Color'),
-  diffAnchor(P, 8.68, 8.59, 0.08, 23, 'w11-sled', 'Pond Sled', 'Prop'),
-  diffAnchor(P, 7.6, 9.8, 0.35, 22, 'w11-lantern2', 'Ice Edge Lamp', 'Prop'),
-    ],
-  }),
-
-  // 12. Terracotta Cliff Monastery (Set III · 12 diffs)
-  makeWorld({
-    id: 'terracotta-monastery',
-    index: 12,
-    title: 'Terracotta Cliff Monastery',
-    set: 'SET III',
-    setLabel: 'Horizons & Citadels',
-    subtitle: 'Sun-baked cloister arches, bell dome & olive herb terraces',
-    duration: 145,
-    palette: {
-  skyTop: '#76BEE6',
-  skyMid: '#CDEAFB',
-  skyBot: '#FBE5C8',
-  swatch: 'linear-gradient(90deg, #C85A3F, #F59E0B, #4D8B55)',
-    },
-    plinth: { top: '#DFD2B8', earth1: '#C59B76', earth2: '#7C5A41' },
-    waters: [{ x: 7.4, y: 7.2, w: 3.8, d: 3.8, depth: 0.48, shallow: '#38BDF8', deep: '#0E7490', rim: '#E2D4BA' }],
-    pads: [
-  { x: 0.4, y: 0.4, w: 11.2, d: 5.4, z: 0, h: 0.55, c: '#E6D6BC', tex: 'cobble' },
-  { x: 0.4, y: 5.8, w: 6.6, d: 5.8, z: 0, h: 0.14, c: '#DFCFAF', tex: 'tile' },
-    ],
-    items: [
-  { k: 'bldg', x: 3.4, y: 1.0, dx: 3.6, dy: 2.8, z: 0.55, dz: 2.3, c: '#F5E7CE', rType: 'flat', feats: [
-    { t: 'door', f: 'S', x: 5.2, y: 3.8, h: 1.35, c: '#7C2D12' },
-    { t: 'win', f: 'S', x: 4.0, y: 3.8, z: 1.2, shutter: '#0F766E', altShutter: '#B91C1C' },
-  ]},
-  { k: 'dome', x: 5.2, y: 2.4, z: 2.85, r: 1.2, h: 1.35, c: '#C85A3F', altC: '#0284C7', cap: '#FDE047' },
-  { k: 'bldg', x: 0.8, y: 1.2, dx: 2.1, dy: 2.1, z: 0.55, dz: 2.8, c: '#EFE0C4', roof: '#B45309', rType: 'pyr', rh: 0.95, finial: '#FDE047', altFinial: null, feats: [
-    { t: 'clock', f: 'S', x: 1.85, y: 3.32, z: 1.9, r: 0.38, hDeg: 330, altH: 150, mDeg: 90, altM: 270 },
-    { t: 'clock', f: 'N', x: 1.85, y: 1.18, z: 1.9, r: 0.38, hDeg: 330, altH: 150, mDeg: 90, altM: 270 },
-  ]},
-  { k: 'bldg', x: 7.8, y: 1.2, dx: 2.8, dy: 2.5, z: 0.55, dz: 1.85, c: '#F2E4CB', roof: '#C85A3F', rh: 0.78, axis: 'x', feats: [
-    { t: 'awn', f: 'S', x: 9.2, y: 3.7, z: 1.05, w: 1.8, a: '#B45309', altA: '#0D9488' },
-    { t: 'awn', f: 'N', x: 9.2, y: 1.2, z: 1.05, w: 1.8, a: '#B45309', altA: '#0D9488' },
-  ]},
-  { k: 'bldg', x: 0.9, y: 6.4, dx: 2.6, dy: 2.4, z: 0.14, dz: 1.75, c: '#F4EAD5', roof: '#475569', rh: 0.72, axis: 'y', feats: [
-    { t: 'win', f: 'S', x: 2.2, y: 8.8, z: 0.75, flower: true, flowerOnly: 'orig', flowerCol: '#F43F5E' },
-    { t: 'door', f: 'E', x: 3.5, y: 7.6, c: '#7C2D12', altC: '#0F766E' },
-  ]},
-  { k: 'cyl', x: 9.3, y: 9.1, z: -0.1, r: 0.75, h: 0.55, c: '#E5D8BF', top: '#F8F2E4', finial: '#F59E0B' },
-  { k: 'box', x: 9.24, y: 9.04, dx: 0.14, dy: 0.14, z: 0.5, dz: 0.35, c: '#F59E0B' },
-  { k: 'tree', x: 4.5, y: 6.4, z: 0.14, r: 0.72, c: '#4D8B55', blossom: '#F59E0B', altBlossom: null },
-  { k: 'tree', x: 6.1, y: 9.8, z: 0.14, r: 0.68, c: '#3F8F47' },
-  { k: 'umb', x: 5.5, y: 10.2, z: 0.14, r: 0.8, a: '#C85A3F', altA: '#2563EB' },
-  { k: 'lantern', x: 6.5, y: 5.9, z: 0.14, h: 0.9, c: '#FDE047', altC: '#34D399' },
-  { k: 'cyl', x: 1.5, y: 10.2, z: 0.14, r: 0.25, h: 0.6, c: '#C2593F', top: '#E68A5C', only: 'orig' },
-  { k: 'flag', x: 10.2, y: 1.8, z: 2.95, h: 0.95, c: '#EF4444', only: 'orig' },
-    ],
-    buildDiffs: (P) => [
-  diffAnchor(P, 5.2, 2.4, 3.45, 38, 'w12-dome', 'Sanctuary Dome', 'Color'),
-  diffAnchor(P, 4.0, 3.8, 1.85, 22, 'w12-shutter', 'Cloister Shutters', 'Color'),
-  diffAnchor(P, 1.85, 2.25, 4.45, 22, 'w12-finial', 'Tower Finial', 'Prop'),
-  diffAnchor(P, 1.85, 3.32, 2.45, 22, 'w12-clock', 'Library Clock', 'Geometry'),
-  diffAnchor(P, 9.2, 3.9, 1.45, 29, 'w12-awning', 'Pilgrim Awning', 'Color'),
-  diffAnchor(P, 10.2, 1.8, 3.6, 22, 'w12-flag', 'Terrace Pennant', 'Prop'),
-  diffAnchor(P, 3.5, 7.6, 0.5, 24, 'w12-roof', 'Dormitory Door', 'Color'),
-  diffAnchor(P, 2.2, 8.8, 0.85, 22, 'w12-flower', 'Dormitory Flowers', 'Prop'),
-  diffAnchor(P, 4.5, 6.4, 1.35, 28, 'w12-olive', 'Citrus Tree', 'Prop'),
-  diffAnchor(P, 5.5, 10.2, 0.95, 24, 'w12-umb', 'Courtyard Parasol', 'Color'),
-  diffAnchor(P, 6.5, 5.9, 0.95, 22, 'w12-lamp', 'Cloister Lamp', 'Color'),
-  diffAnchor(P, 1.5, 10.2, 0.45, 22, 'w12-amphora', 'Garden Amphora', 'Prop'),
-    ],
-  }),
-
-  // 13. Bamboo Watermill Hamlet (Set IV · 14 diffs)
-  makeWorld({
-    id: 'bamboo-hamlet',
-    index: 13,
-    title: 'Bamboo Watermill Hamlet',
-    set: 'SET IV',
-    setLabel: 'Master Guild Ateliers',
+    id: 'bamboo-hamlet', index: 13, s: 3, title: 'Bamboo Watermill Hamlet',
     subtitle: 'Spinning millwheel, bamboo stream & thatched tea cottages',
-    duration: 155,
-    palette: {
-  skyTop: '#90C9E8',
-  skyMid: '#DCEFF7',
-  skyBot: '#F7ECD5',
-  swatch: 'linear-gradient(90deg, #16A34A, #D97706, #0EA5E9)',
-    },
-    plinth: { top: '#7EB36B', earth1: '#8D795B', earth2: '#554736' },
-    waters: [{ x: 4.5, y: 0.4, w: 2.8, d: 11.2, depth: 0.56, shallow: '#2DD4BF', deep: '#0D9488', rim: '#CBD5E1' }],
-    pads: [
-  { x: 0.4, y: 0.4, w: 4.0, d: 11.2, c: '#92BC7A', tex: 'cobble' },
-  { x: 7.4, y: 0.4, w: 4.2, d: 11.2, c: '#DCD4C0', tex: 'cobble' },
-    ],
+    sky: ['#90C9E8', '#DCEFF7', '#F7ECD5', '#16A34A', '#D97706', '#0EA5E9'],
+    pl: ['#7EB36B', '#8D795B', '#554736'],
+    waters: [wt(4.5, 0.4, 2.8, 11.2, 0.56, '#2DD4BF', '#0D9488', '#CBD5E1')],
+    pads: [pd(0.4, 0.4, 4.0, 11.2, '#92BC7A'), pd(7.4, 0.4, 4.2, 11.2, '#DCD4C0')],
     items: [
-  { k: 'bldg', x: 1.0, y: 1.0, dx: 2.8, dy: 2.5, z: 0.1, dz: 1.9, c: '#F3E7D0', roof: '#78350F', rh: 1.0, axis: 'x', feats: [
-    { t: 'win', f: 'S', x: 2.4, y: 3.5, z: 0.8, shutter: '#15803D', altShutter: '#B91C1C' },
-  ]},
-  { k: 'vane', x: 3.85, y: 2.25, z: 1.25, r: 1.1, c: '#B45309', altC: '#0EA5E9' },
-  { k: 'bldg', x: 8.0, y: 1.1, dx: 2.7, dy: 2.4, z: 0.1, dz: 1.65, c: '#EFE0C4', roof: '#334155', rh: 0.85, axis: 'y', feats: [
-    { t: 'win', f: 'S', x: 9.35, y: 3.5, z: 0.65, glass: '#FEF3C7', flower: true, flowerOnly: 'orig', flowerCol: '#F43F5E' },
-    { t: 'door', f: 'E', x: 10.7, y: 2.3, c: '#7C2D12', altC: '#0D9488' },
-  ]},
-  { k: 'bldg', x: 8.1, y: 4.5, dx: 2.5, dy: 2.2, z: 0.1, dz: 1.45, c: '#F4EAD5', roof: '#475569', rh: 0.72, axis: 'x', feats: [
-    { t: 'awn', f: 'S', x: 9.35, y: 6.7, z: 0.9, w: 1.6, a: '#0F766E', altA: '#DC2626' },
-  ]},
-  { k: 'bldg', x: 0.9, y: 4.5, dx: 2.4, dy: 2.2, z: 0.1, dz: 1.4, c: '#EFE2C8', roof: '#9A3412', rh: 0.72, axis: 'y', feats: [
-    { t: 'door', f: 'S', x: 2.1, y: 6.7, c: '#5C3A21', altC: '#0F766E' },
-  ]},
-  { k: 'box', x: 3.9, y: 5.5, dx: 3.9, dy: 1.3, z: 0.25, dz: 0.3, c: '#854D0E' },
-  { k: 'lantern', x: 5.85, y: 5.65, z: 0.55, h: 0.65, c: '#FDE047', altC: '#34D399' },
-  { k: 'tree', x: 1.4, y: 8.2, z: 0.1, r: 0.8, c: '#22C55E', blossom: '#F472B6', altBlossom: null },
-  { k: 'pine', x: 10.6, y: 8.0, z: 0.1, h: 1.9, r: 0.55, c: '#15803D' },
-  { k: 'boat', x: 5.9, y: 9.4, z: -0.22, len: 1.75, axis: 'y', c: '#78350F', cabin: '#FDE68A', altCabin: null },
-  { k: 'umb', x: 8.9, y: 9.8, z: 0.1, r: 0.82, a: '#DC2626', altA: '#2563EB' },
-  { k: 'box', x: 2.4, y: 9.8, dx: 0.5, dy: 0.5, z: 0.1, dz: 0.55, c: '#CBD5E1', only: 'orig' },
-  { k: 'bldg', x: 2.34, y: 9.74, dx: 0.62, dy: 0.62, z: 0.65, dz: 0.04, c: '#475569', roof: '#475569', rType: 'pyr', rh: 0.28, only: 'orig' },
-  { k: 'flag', x: 2.4, y: 2.25, z: 3.0, h: 0.75, c: '#F59E0B', only: 'orig' },
-  { k: 'cyl', x: 10.7, y: 9.0, z: 0.1, r: 0.26, h: 0.58, c: '#B45309', top: '#F59E0B', only: 'orig' },
-  { k: 'lantern', x: 7.7, y: 7.6, z: 0.1, h: 0.8, c: '#FBBF24', altC: '#FB7185' },
+      B(1.0, 1.0, 2.8, 2.5, 1.9, '#F3E7D0', '#78350F', { z: 0.1, rh: 1.0, ax: 'x', f: [Wn('S', 2.4, 3.5, 0.8, { shutter: '#15803D', altShutter: '#B91C1C' })] }),
+      Vn(3.85, 2.25, 1.25, 1.1, '#B45309', { altC: '#0EA5E9' }),
+      B(8.0, 1.1, 2.7, 2.4, 1.65, '#EFE0C4', '#334155', { z: 0.1, rh: 0.85, ax: 'y', f: [Wn('S', 9.35, 3.5, 0.65, { glass: '#FEF3C7', flower: true, flowerOnly: 'orig', flowerCol: '#F43F5E' }), Dr('E', 10.7, 2.3, '#7C2D12', { altC: '#0D9488' })] }),
+      B(8.1, 4.5, 2.5, 2.2, 1.45, '#F4EAD5', '#475569', { z: 0.1, rh: 0.72, ax: 'x', f: [Aw('S', 9.35, 6.7, 0.9, 1.6, '#0F766E', { altA: '#DC2626' })] }),
+      B(0.9, 4.5, 2.4, 2.2, 1.4, '#EFE2C8', '#9A3412', { z: 0.1, rh: 0.72, ax: 'y', f: [Dr('S', 2.1, 6.7, '#5C3A21', { altC: '#0F766E' })] }),
+      Bx(3.9, 5.5, 3.9, 1.3, 0.25, 0.3, '#854D0E'), Lt(5.85, 5.65, 0.55, 0.65, '#FDE047', { altC: '#34D399' }),
+      T(1.4, 8.2, 0.8, '#22C55E', { z: 0.1, blossom: '#F472B6', altBlossom: null }), Pn(10.6, 8.0, 1.9, 0.55, '#15803D', { z: 0.1 }),
+      Bt(5.9, 9.4, -0.22, 1.75, 'y', '#78350F', { cabin: '#FDE68A', altCabin: null }), U(8.9, 9.8, 0.1, 0.82, '#DC2626', { altA: '#2563EB' }),
+      Bx(2.4, 9.8, 0.5, 0.5, 0.1, 0.55, '#CBD5E1', { o: 1 }), B(2.34, 9.74, 0.62, 0.62, 0.04, '#475569', '#475569', { z: 0.65, rType: 'pyr', rh: 0.28, o: 1 }),
+      Fg(2.4, 2.25, 3.0, 0.75, '#F59E0B', { o: 1 }), C(10.7, 9.0, 0.26, 0.58, '#B45309', { z: 0.1, top: '#F59E0B' }),
     ],
-    buildDiffs: (P) => [
-  diffAnchor(P, 2.4, 3.5, 1.0, 22, 'w13-shutter', 'Mill Shutters', 'Color'),
-  diffAnchor(P, 3.85, 2.25, 1.25, 25, 'w13-wheel', 'Waterwheel Rim', 'Color'),
-  diffAnchor(P, 2.4, 2.25, 3.4, 22, 'w13-flag', 'Mill Pennant', 'Prop'),
-  diffAnchor(P, 10.7, 2.3, 0.5, 24, 'w13-roof', 'Teahouse Door', 'Color'),
-  diffAnchor(P, 9.35, 3.5, 0.75, 22, 'w13-flower', 'Tea Flowerbox', 'Prop'),
-  diffAnchor(P, 9.35, 6.9, 1.0, 24, 'w13-awning', 'Shop Awning', 'Color'),
-  diffAnchor(P, 2.1, 6.7, 0.5, 22, 'w13-door', 'Cottage Door', 'Color'),
-  diffAnchor(P, 5.85, 5.65, 1.15, 22, 'w13-bridgelamp', 'Bridge Lamp', 'Color'),
-  diffAnchor(P, 1.4, 8.2, 1.35, 24, 'w13-blossom', 'Tree Blossoms', 'Prop'),
-  diffAnchor(P, 5.9, 9.4, 0.12, 24, 'w13-skiff', 'Skiff Cargo', 'Prop'),
-  diffAnchor(P, 8.9, 9.8, 0.9, 24, 'w13-umb', 'Tea Parasol', 'Color'),
-  diffAnchor(P, 2.65, 10.05, 0.55, 22, 'w13-stonelamp', 'Stone Lantern', 'Prop'),
-  diffAnchor(P, 7.7, 7.6, 0.8, 22, 'w13-banklamp', 'Bank Lamp', 'Color'),
-  diffAnchor(P, 10.7, 9.0, 0.4, 22, 'w13-jar', 'Rice Storage Jar', 'Prop'),
+    diffs: [
+      da(2.4, 3.5, 1.0, 22, 'w13-shutter', 'Mill Shutters'), da(3.85, 2.25, 1.25, 26, 'w13-wheel', 'Waterwheel Rim'),
+      da(2.4, 2.25, 3.4, 22, 'w13-flag', 'Mill Pennant'), da(10.7, 2.3, 0.5, 24, 'w13-roof', 'Teahouse Door'),
+      da(9.35, 3.5, 0.75, 22, 'w13-flower', 'Tea Flowerbox'), da(9.35, 6.9, 1.0, 24, 'w13-awning', 'Shop Awning'),
+      da(2.1, 6.7, 0.5, 22, 'w13-door', 'Cottage Door'), da(5.85, 5.65, 1.15, 22, 'w13-bridgelamp', 'Bridge Lamp'),
+      da(1.4, 8.2, 1.35, 24, 'w13-blossom', 'Tree Blossoms'), da(5.9, 9.4, 0.12, 24, 'w13-skiff', 'Skiff Cargo'),
+      da(8.9, 9.8, 0.9, 24, 'w13-umb', 'Tea Parasol'), da(2.65, 10.05, 0.55, 22, 'w13-stonelamp', 'Stone Lantern'),
     ],
   }),
 
-  // 14. Starlight Lantern Wharf (Set IV · 14 diffs)
   makeWorld({
-    id: 'lantern-wharf',
-    index: 14,
-    title: 'Starlight Lantern Wharf',
-    set: 'SET IV',
-    setLabel: 'Master Guild Ateliers',
+    id: 'lantern-wharf', index: 14, s: 3, title: 'Starlight Lantern Wharf', gulls: true,
     subtitle: 'Harbor lantern tower, night market stalls & moored sampans',
-    duration: 155,
-    gulls: true,
-    palette: {
-  skyTop: '#67A9D8',
-  skyMid: '#C3E3F7',
-  skyBot: '#FCE2C0',
-  swatch: 'linear-gradient(90deg, #F59E0B, #DC2626, #0EA5E9)',
-    },
-    plinth: { top: '#DFD2BC', earth1: '#A78B6B', earth2: '#634E3C' },
-    waters: [{ x: 6.0, y: 5.5, w: 5.6, d: 6.1, depth: 0.65, shallow: '#22D3EE', deep: '#0369A1', rim: '#D6C9B2' }],
-    pads: [
-  { x: 0.4, y: 0.4, w: 11.2, d: 4.9, c: '#D8C8AE', tex: 'cobble' },
-  { x: 0.4, y: 5.5, w: 5.4, d: 6.1, c: '#D6C6AA', tex: 'cobble' },
-  { x: 5.8, y: 6.5, w: 4.8, d: 1.4, z: 0.05, h: 0.22, c: '#8B5A3C', tex: 'plank' },
-    ],
+    sky: ['#67A9D8', '#C3E3F7', '#FCE2C0', '#F59E0B', '#DC2626', '#0EA5E9'],
+    pl: ['#DFD2BC', '#A78B6B', '#634E3C'],
+    waters: [wt(6.0, 5.5, 5.6, 6.1, 0.65, '#22D3EE', '#0369A1', '#D6C9B2')],
+    pads: [pd(0.4, 0.4, 11.2, 4.9, '#D8C8AE'), pd(0.4, 5.5, 5.4, 6.1, '#D6C6AA'), pd(5.8, 6.5, 4.8, 1.4, '#8B5A3C', 'plank', { z: 0.05, h: 0.22 })],
     items: [
-  { k: 'cyl', x: 2.0, y: 2.0, z: 0.12, r: 1.0, h: 3.3, c: '#F4EAD5', roof: '#DC2626', altRoof: '#0F766E', rh: 1.15, finial: '#FDE047' },
-  { k: 'bldg', x: 4.1, y: 1.1, dx: 2.8, dy: 2.3, z: 0.12, dz: 1.8, c: '#F5E7CE', roof: '#334155', rh: 0.8, axis: 'x', feats: [
-    { t: 'awn', f: 'S', x: 5.5, y: 3.4, z: 1.0, w: 2.0, a: '#DC2626', altA: '#0284C7', b: '#FDE047' },
-  ]},
-  { k: 'bldg', x: 7.7, y: 1.1, dx: 2.9, dy: 2.3, z: 0.12, dz: 1.9, c: '#EFE0C4', roof: '#B45309', rh: 0.82, axis: 'y', feats: [
-    { t: 'win', f: 'S', x: 9.15, y: 3.4, z: 0.85, shutter: '#0F766E', altShutter: '#C2410C' },
-    { t: 'clock', f: 'E', x: 10.62, y: 2.25, z: 1.1, r: 0.34, hDeg: 300, altH: 120, mDeg: 30, altM: 210 },
-  ]},
-  { k: 'bldg', x: 0.9, y: 5.8, dx: 2.6, dy: 2.4, z: 0.12, dz: 1.8, c: '#F3E5CA', roof: '#475569', rh: 0.85, axis: 'x', feats: [
-    { t: 'win', f: 'S', x: 2.2, y: 8.2, z: 0.75, flower: true, flowerOnly: 'orig', flowerCol: '#F43F5E' },
-    { t: 'door', f: 'E', x: 3.5, y: 7.0, c: '#78350F', altC: '#0F766E' },
-  ]},
-  { k: 'bldg', x: 1.0, y: 9.0, dx: 2.2, dy: 1.8, z: 0.12, dz: 1.4, c: '#E9DCC3', roof: '#0F766E', rh: 0.65, axis: 'y', feats: [
-    { t: 'awn', f: 'S', x: 2.1, y: 10.8, z: 0.85, w: 1.5, a: '#F59E0B', altA: '#9F1239' },
-  ]},
-  { k: 'lantern', x: 4.5, y: 4.5, z: 0.12, h: 1.0, c: '#FDE047', altC: '#34D399' },
-  { k: 'lantern', x: 11.0, y: 5.4, z: 0.12, h: 1.0, c: '#FB7185', altC: '#FDE047' },
-  { k: 'box', x: 6.4, y: 6.8, dx: 0.68, dy: 0.68, z: 0.27, dz: 0.52, c: '#A16207' },
-  { k: 'box', x: 6.5, y: 6.9, dx: 0.48, dy: 0.48, z: 0.79, dz: 0.38, c: '#F59E0B', only: 'orig' },
-  { k: 'cyl', x: 10.1, y: 6.75, z: 0.27, r: 0.16, h: 0.45, c: '#475569', top: '#FBBF24', only: 'orig' },
-  { k: 'boat', x: 7.5, y: 9.7, z: -0.24, len: 1.8, axis: 'x', c: '#9A3412', sail: '#FFFBEB', altSail: '#F59E0B' },
-  { k: 'boat', x: 10.1, y: 9.5, z: -0.24, len: 1.5, axis: 'y', c: '#1E293B', cabin: '#EF4444', altCabin: null },
-  { k: 'tree', x: 5.3, y: 10.7, z: 0.12, r: 0.66, c: '#3F8F47', blossom: '#FDE047', altBlossom: null },
+      C(2.0, 2.0, 1.0, 3.3, '#F4EAD5', { z: 0.12, roof: '#DC2626', altRoof: '#0F766E', rh: 1.15, finial: '#FDE047' }),
+      B(4.1, 1.1, 2.8, 2.3, 1.8, '#F5E7CE', '#334155', { z: 0.12, rh: 0.8, ax: 'x', f: [Aw('S', 5.5, 3.4, 1.0, 2.0, '#DC2626', { altA: '#0284C7', b: '#FDE047' })] }),
+      B(7.7, 1.1, 2.9, 2.3, 1.9, '#EFE0C4', '#B45309', { z: 0.12, rh: 0.82, ax: 'y', f: [Wn('S', 9.15, 3.4, 0.85, { shutter: '#0F766E', altShutter: '#C2410C' }), Ck('E', 10.62, 2.25, 1.1, 0.34, 300, 120, 30, 210)] }),
+      B(0.9, 5.8, 2.6, 2.4, 1.8, '#F3E5CA', '#475569', { z: 0.12, rh: 0.85, ax: 'x', f: [Wn('S', 2.2, 8.2, 0.75, { flower: true, flowerOnly: 'orig', flowerCol: '#F43F5E' }), Dr('E', 3.5, 7.0, '#78350F', { altC: '#0F766E' })] }),
+      B(1.0, 9.0, 2.2, 1.8, 1.4, '#E9DCC3', '#0F766E', { z: 0.12, rh: 0.65, ax: 'y', f: [Aw('S', 2.1, 10.8, 0.85, 1.5, '#F59E0B', { altA: '#9F1239' })] }),
+      Lt(4.5, 4.5, 0.12, 1.0, '#FDE047', { altC: '#34D399' }), Lt(11.0, 5.4, 0.12, 1.0, '#FB7185'),
+      Bx(6.4, 6.8, 0.68, 0.68, 0.27, 0.52, '#A16207'), Bx(6.5, 6.9, 0.48, 0.48, 0.79, 0.38, '#F59E0B', { o: 1 }),
+      C(10.1, 6.75, 0.16, 0.45, '#475569', { z: 0.27, top: '#FBBF24' }),
+      Bt(7.5, 9.7, -0.24, 1.8, 'x', '#9A3412', { sail: '#FFFBEB', altSail: '#F59E0B' }),
+      Bt(10.1, 9.5, -0.24, 1.5, 'y', '#1E293B', { cabin: '#EF4444', altCabin: null }), T(5.3, 10.7, 0.66, '#3F8F47', { z: 0.12, blossom: '#FDE047', altBlossom: null }),
     ],
-    buildDiffs: (P) => [
-  diffAnchor(P, 2.0, 2.0, 3.85, 28, 'w14-towerroof', 'Lighthouse Roof', 'Color'),
-  diffAnchor(P, 5.3, 10.7, 1.25, 23, 'w14-finial', 'Wharf Blossoms', 'Prop'),
-  diffAnchor(P, 5.5, 3.6, 1.1, 24, 'w14-stall1', 'Market Awning', 'Color'),
-  diffAnchor(P, 9.15, 3.4, 1.05, 22, 'w14-shutter', 'Tavern Shutters', 'Color'),
-  diffAnchor(P, 10.62, 2.25, 1.2, 22, 'w14-clock', 'Wharf Clock', 'Geometry'),
-  diffAnchor(P, 4.5, 4.5, 1.05, 22, 'w14-lamp1', 'West Wharf Lamp', 'Color'),
-  diffAnchor(P, 11.0, 5.4, 1.05, 22, 'w14-lamp2', 'East Wharf Lamp', 'Color'),
-  diffAnchor(P, 3.5, 7.0, 0.5, 24, 'w14-guildroof', 'Warehouse Door', 'Color'),
-  diffAnchor(P, 2.2, 8.2, 0.85, 22, 'w14-flower', 'Window Flowers', 'Prop'),
-  diffAnchor(P, 2.1, 11.0, 0.9, 24, 'w14-shedawn', 'Shed Awning', 'Color'),
-  diffAnchor(P, 6.74, 7.14, 0.9, 22, 'w14-crate', 'Pier Crate', 'Prop'),
-  diffAnchor(P, 10.1, 6.75, 0.5, 22, 'w14-bollard', 'Pier Bollard', 'Prop'),
-  diffAnchor(P, 7.5, 9.7, 0.45, 24, 'w14-sail', 'Sampan Sail', 'Color'),
-  diffAnchor(P, 10.1, 9.5, 0.15, 24, 'w14-cabin', 'Sampan Cabin', 'Prop'),
+    diffs: [
+      da(2.0, 2.0, 3.85, 30, 'w14-towerroof', 'Lighthouse Roof'), da(5.3, 10.7, 1.25, 24, 'w14-finial', 'Wharf Blossoms'),
+      da(5.5, 3.6, 1.1, 25, 'w14-stall1', 'Market Awning'), da(9.15, 3.4, 1.05, 22, 'w14-shutter', 'Tavern Shutters'),
+      da(10.62, 2.25, 1.2, 22, 'w14-clock', 'Wharf Clock'), da(4.5, 4.5, 1.05, 22, 'w14-lamp1', 'West Wharf Lamp'),
+      da(3.5, 7.0, 0.5, 24, 'w14-guildroof', 'Warehouse Door'), da(2.2, 8.2, 0.85, 22, 'w14-flower', 'Window Flowers'),
+      da(2.1, 11.0, 0.9, 24, 'w14-shedawn', 'Shed Awning'), da(6.74, 7.14, 0.9, 22, 'w14-crate', 'Pier Crate'),
+      da(7.5, 9.7, 0.45, 26, 'w14-sail', 'Sampan Sail'), da(10.1, 9.5, 0.15, 24, 'w14-cabin', 'Sampan Cabin'),
     ],
   }),
 
-  // 15. Royal Botanical Pavilion (Set IV · 14 diffs)
   makeWorld({
-    id: 'royal-botanical',
-    index: 15,
-    title: 'Royal Botanical Pavilion',
-    set: 'SET IV',
-    setLabel: 'Master Guild Ateliers',
+    id: 'royal-botanical', index: 15, s: 3, title: 'Royal Botanical Pavilion',
     subtitle: 'Twin glass domes, orangery arches, rose pergola & fountains',
-    duration: 155,
-    palette: {
-  skyTop: '#87C6EB',
-  skyMid: '#D8EEFB',
-  skyBot: '#FAF0DC',
-  swatch: 'linear-gradient(90deg, #10B981, #7DD3FC, #F59E0B)',
-    },
-    plinth: { top: '#7EB36E', earth1: '#C5B08B', earth2: '#7C674E' },
-    waters: [
-  { x: 4.5, y: 6.2, w: 3.0, d: 4.2, depth: 0.42, shallow: '#38BDF8', deep: '#0284C7', rim: '#E5D8BF' },
-    ],
-    pads: [
-  { x: 0.5, y: 0.5, w: 11.0, d: 5.2, c: '#E5D8C2', tex: 'tile' },
-  { x: 0.5, y: 6.0, w: 3.6, d: 5.5, c: '#DFD2B9', tex: 'cobble' },
-  { x: 7.9, y: 6.0, w: 3.6, d: 5.5, c: '#DFD2B9', tex: 'cobble' },
-    ],
+    sky: ['#87C6EB', '#D8EEFB', '#FAF0DC', '#10B981', '#7DD3FC', '#F59E0B'],
+    pl: ['#7EB36E', '#C5B08B', '#7C674E'],
+    waters: [wt(4.5, 6.2, 3.0, 4.2, 0.42, '#38BDF8', '#0284C7', '#E5D8BF')],
+    pads: [pd(0.5, 0.5, 11.0, 5.2, '#E5D8C2', 'tile'), pd(0.5, 6.0, 3.6, 5.5, '#DFD2B9'), pd(7.9, 6.0, 3.6, 5.5, '#DFD2B9')],
     items: [
-  { k: 'bldg', x: 3.8, y: 1.2, dx: 4.4, dy: 3.0, z: 0.12, dz: 1.7, c: '#F5EFE2', rType: 'flat', feats: [
-    { t: 'door', f: 'S', x: 6.0, y: 4.2, h: 1.35, c: '#0F766E' },
-    { t: 'win', f: 'S', x: 4.6, y: 4.2, z: 0.45, glass: '#A5F3FC', altGlass: '#FDE68A' },
-    { t: 'win', f: 'S', x: 7.4, y: 4.2, z: 0.45, glass: '#A5F3FC', flower: true, flowerOnly: 'orig', flowerCol: '#EC4899' },
-  ]},
-  { k: 'dome', x: 6.0, y: 2.7, z: 1.82, r: 1.45, h: 1.75, c: '#7DD3FC', altC: '#34D399', cap: '#F59E0B' },
-  { k: 'bldg', x: 0.9, y: 1.4, dx: 2.3, dy: 2.3, z: 0.12, dz: 1.4, c: '#EFE2C9', rType: 'flat' },
-  { k: 'dome', x: 2.05, y: 2.55, z: 1.52, r: 0.98, h: 1.1, c: '#7DD3FC', cap: '#F59E0B', altCap: null },
-  { k: 'bldg', x: 8.8, y: 1.4, dx: 2.3, dy: 2.3, z: 0.12, dz: 1.4, c: '#EFE2C9', rType: 'flat' },
-  { k: 'dome', x: 9.95, y: 2.55, z: 1.52, r: 0.98, h: 1.1, c: '#7DD3FC', cap: '#F59E0B' },
-  { k: 'flag', x: 9.95, y: 2.55, z: 2.6, h: 0.65, c: '#EC4899', only: 'orig' },
-  { k: 'cyl', x: 6.0, y: 8.3, z: -0.1, r: 0.72, h: 0.55, c: '#E5D8BF', top: '#F8F2E4', finial: '#F59E0B', altFinial: null },
-  { k: 'box', x: 5.94, y: 8.24, dx: 0.14, dy: 0.14, z: 0.45, dz: 0.35, c: '#F59E0B', only: 'orig' },
-  { k: 'bldg', x: 1.0, y: 6.4, dx: 2.2, dy: 2.0, z: 0.12, dz: 1.4, c: '#F4EAD5', roof: '#B45309', altRoof: '#0F766E', rType: 'pyr', rh: 0.85 },
-  { k: 'bldg', x: 8.8, y: 6.4, dx: 2.2, dy: 2.0, z: 0.12, dz: 1.4, c: '#F4EAD5', roof: '#0F766E', rh: 0.85, rType: 'pyr', feats: [
-    { t: 'awn', f: 'S', x: 9.9, y: 8.4, z: 0.9, w: 1.5, a: '#EC4899', altA: '#F59E0B' },
-  ]},
-  { k: 'tree', x: 1.8, y: 10.1, z: 0.12, r: 0.7, c: '#22C55E', blossom: '#F97316', altBlossom: null },
-  { k: 'tree', x: 10.2, y: 10.1, z: 0.12, r: 0.7, c: '#16A34A', blossom: '#F472B6' },
-  { k: 'umb', x: 3.3, y: 9.8, z: 0.12, r: 0.74, a: '#0F766E', altA: '#E11D48' },
-  { k: 'lantern', x: 3.7, y: 6.4, z: 0.12, h: 0.85, c: '#FDE047', altC: '#34D399' },
-  { k: 'lantern', x: 8.3, y: 6.4, z: 0.12, h: 0.85, c: '#FDE047', altC: '#FB7185' },
-  { k: 'cyl', x: 8.5, y: 10.4, z: 0.12, r: 0.24, h: 0.55, c: '#C2593F', top: '#E68A5C', only: 'orig' },
-  { k: 'box', x: 5.7, y: 5.2, dx: 0.65, dy: 0.55, z: 0.12, dz: 0.38, c: '#9A3412', only: 'orig' },
+      B(3.8, 1.2, 4.4, 3.0, 1.7, '#F5EFE2', null, { z: 0.12, rType: 'flat', f: [Dr('S', 6.0, 4.2, '#0F766E', { h: 1.35 }), Wn('S', 4.6, 4.2, 0.45, { glass: '#A5F3FC', altGlass: '#FDE68A' }), Wn('S', 7.4, 4.2, 0.45, { glass: '#A5F3FC', flower: true, flowerOnly: 'orig', flowerCol: '#EC4899' })] }),
+      Dm(6.0, 2.7, 1.82, 1.45, 1.75, '#7DD3FC', { altC: '#34D399', cap: '#F59E0B' }),
+      B(0.9, 1.4, 2.3, 2.3, 1.4, '#EFE2C9', null, { z: 0.12, rType: 'flat' }), Dm(2.05, 2.55, 1.52, 0.98, 1.1, '#7DD3FC', { cap: '#F59E0B', altCap: null }),
+      B(8.8, 1.4, 2.3, 2.3, 1.4, '#EFE2C9', null, { z: 0.12, rType: 'flat' }), Dm(9.95, 2.55, 1.52, 0.98, 1.1, '#7DD3FC', { cap: '#F59E0B' }),
+      Fg(9.95, 2.55, 2.6, 0.65, '#EC4899', { o: 1 }),
+      C(6.0, 8.3, 0.72, 0.55, '#E5D8BF', { z: -0.1, top: '#F8F2E4' }), Bx(5.94, 8.24, 0.14, 0.14, 0.45, 0.35, '#F59E0B', { o: 1 }),
+      B(1.0, 6.4, 2.2, 2.0, 1.4, '#F4EAD5', '#B45309', { z: 0.12, altRoof: '#0F766E', rType: 'pyr', rh: 0.85 }),
+      B(8.8, 6.4, 2.2, 2.0, 1.4, '#F4EAD5', '#0F766E', { z: 0.12, rType: 'pyr', rh: 0.85, f: [Aw('S', 9.9, 8.4, 0.9, 1.5, '#EC4899', { altA: '#F59E0B' })] }),
+      T(1.8, 10.1, 0.7, '#22C55E', { z: 0.12, blossom: '#F97316', altBlossom: null }), T(10.2, 10.1, 0.7, '#16A34A', { z: 0.12, blossom: '#F472B6' }),
+      U(3.3, 9.8, 0.12, 0.74, '#0F766E', { altA: '#E11D48' }), Lt(3.7, 6.4, 0.12, 0.85, '#FDE047', { altC: '#34D399' }), Lt(8.3, 6.4, 0.12, 0.85, '#FDE047'), C(8.5, 10.4, 0.24, 0.55, '#C2593F', { z: 0.12, top: '#E68A5C', o: 1 }),
     ],
-    buildDiffs: (P) => [
-  diffAnchor(P, 6.0, 2.7, 2.75, 32, 'w15-maindome', 'Main Glass Dome', 'Color'),
-  diffAnchor(P, 4.6, 4.2, 0.85, 22, 'w15-westpane', 'West Glass Pane', 'Color'),
-  diffAnchor(P, 7.4, 4.2, 0.75, 22, 'w15-eastflower', 'East Flowerbox', 'Prop'),
-  diffAnchor(P, 2.05, 2.55, 2.65, 22, 'w15-westcap', 'West Dome Cap', 'Prop'),
-  diffAnchor(P, 9.95, 2.55, 2.95, 22, 'w15-eastflag', 'East Dome Flag', 'Prop'),
-  diffAnchor(P, 6.02, 5.48, 0.35, 22, 'w15-crate', 'Entry Planter', 'Prop'),
-  diffAnchor(P, 3.7, 6.4, 0.85, 22, 'w15-lamp1', 'West Garden Lamp', 'Color'),
-  diffAnchor(P, 8.3, 6.4, 0.85, 22, 'w15-lamp2', 'East Garden Lamp', 'Color'),
-  diffAnchor(P, 2.1, 7.4, 1.85, 24, 'w15-gazebo', 'West Gazebo Roof', 'Color'),
-  diffAnchor(P, 9.9, 8.6, 0.95, 24, 'w15-awning', 'East Canopy', 'Color'),
-  diffAnchor(P, 6.0, 8.3, 0.65, 22, 'w15-spout', 'Fountain Spout', 'Prop'),
-  diffAnchor(P, 1.8, 10.1, 1.25, 23, 'w15-citrus', 'Citrus Blooms', 'Prop'),
-  diffAnchor(P, 3.3, 9.8, 0.85, 23, 'w15-umb', 'Garden Parasol', 'Color'),
-  diffAnchor(P, 8.5, 10.4, 0.4, 22, 'w15-urn', 'Terracotta Urn', 'Prop'),
+    diffs: [
+      da(6.0, 2.7, 2.95, 44, 'w15-maindome', 'Main Glass Dome'), da(4.6, 4.2, 0.85, 22, 'w15-westpane', 'West Glass Pane'),
+      da(7.4, 4.2, 0.75, 22, 'w15-eastflower', 'East Flowerbox'), da(2.05, 2.55, 2.65, 22, 'w15-westcap', 'West Dome Cap'),
+      da(9.95, 2.55, 2.95, 22, 'w15-eastflag', 'East Dome Flag'), da(3.7, 6.4, 0.85, 22, 'w15-lamp1', 'West Garden Lamp'),
+      da(2.1, 7.4, 1.85, 34, 'w15-gazebo', 'West Gazebo Roof'), da(9.9, 8.6, 0.95, 24, 'w15-awning', 'East Canopy'),
+      da(6.0, 8.3, 0.65, 22, 'w15-spout', 'Fountain Spout'), da(1.8, 10.1, 1.25, 23, 'w15-citrus', 'Citrus Blooms'),
+      da(3.3, 9.8, 0.85, 23, 'w15-umb', 'Garden Parasol'), da(8.5, 10.4, 0.4, 22, 'w15-urn', 'Terracotta Urn'),
     ],
   }),
 
-  // 16. Skyship Drydock Atelier (Set IV · 14 diffs)
   makeWorld({
-    id: 'skyship-drydock',
-    index: 16,
-    title: 'Skyship Drydock Atelier',
-    set: 'SET IV',
-    setLabel: 'Master Guild Ateliers',
-    subtitle: 'Moored brass airship, gantry crane, steam tanks & atelier',
-    duration: 155,
-    palette: {
-  skyTop: '#6BA7D6',
-  skyMid: '#BFE0F5',
-  skyBot: '#F7E1BE',
-  swatch: 'linear-gradient(90deg, #D97706, #0D9488, #E11D48)',
-    },
-    plinth: { top: '#D8CEBA', earth1: '#8D7F71', earth2: '#524942' },
-    pads: [
-  { x: 4.4, y: 2.2, w: 6.4, d: 5.6, z: 0, h: 0.14, c: '#A67249', tex: 'plank' },
-  { x: 0.4, y: 0.4, w: 3.8, d: 11.2, c: '#CFC5B1', tex: 'cobble' },
-    ],
+    id: 'shipyard-cove', index: 16, s: 3, title: 'Timber Shipyard Cove', gulls: true,
+    subtitle: 'Coastal slipway, sailmaker loft, harbor crane & brigantine',
+    sky: ['#7DBCE3', '#CCE9F8', '#F7E7CE', '#0284C7', '#B45309', '#10B981'],
+    pl: ['#DFD2B9', '#A78E6B', '#634E3C'],
+    waters: [wt(5.5, 5.5, 6.1, 6.1, 0.64, '#22D3EE', '#0369A1', '#D6C9B2')],
+    pads: [pd(0.4, 0.4, 11.2, 4.9, '#D8C8AE'), pd(0.4, 5.5, 4.9, 6.1, '#A67249', 'plank')],
     items: [
-  { k: 'bldg', x: 9.0, y: 1.2, dx: 1.3, dy: 1.3, z: 0.14, dz: 3.5, c: '#475569', rType: 'flat', courses: 5, feats: [
-    { t: 'door', f: 'S', x: 9.65, y: 2.5, c: '#78350F', altC: '#0D9488' },
-  ]},
-  { k: 'flag', x: 9.65, y: 1.85, z: 3.64, h: 0.9, c: '#EF4444', altC: '#FBBF24' },
-  { k: 'box', x: 0.9, y: 1.2, dx: 0.65, dy: 0.65, z: 0.14, dz: 3.6, c: '#B45309' },
-  { k: 'box', x: 0.9, y: 1.2, dx: 1.6, dy: 0.5, z: 3.74, dz: 0.34, c: '#D97706' },
-  { k: 'custom', x: 2.1, y: 2.2, z: 2.8, h: 1.0, only: 'orig', draw: (ctx, P, rx, ry, rz) => {
-    const t = P.p(rx, ry, rz + 0.94);
-    const e = P.p(rx, ry, rz);
-    ctx.strokeStyle = '#334155';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(t.x, t.y);
-    ctx.lineTo(e.x, e.y);
-    ctx.stroke();
-    isoBox(ctx, P, rx - 0.32, ry - 0.32, rz - 0.6, 0.65, 0.65, 0.6, '#C08552', false);
-  }},
-  { k: 'bldg', x: 1.1, y: 6.2, dx: 3.0, dy: 2.6, z: 0.14, dz: 1.65, c: '#EFE3CC', roof: '#334155', rh: 1.0, axis: 'x', feats: [
-    { t: 'win', f: 'S', x: 2.6, y: 8.8, z: 0.55, glass: '#FDE68A', altGlass: '#38BDF8' },
-    { t: 'clock', f: 'E', x: 4.12, y: 7.5, z: 0.95, r: 0.34, hDeg: 300, altH: 150, mDeg: 60, altM: 240 },
-  ]},
-  { k: 'box', x: 2.3, y: 7.3, dx: 0.72, dy: 0.55, z: 2.2, dz: 0.12, c: '#FBBF24', altC: '#38BDF8' },
-  { k: 'bldg', x: 0.8, y: 3.7, dx: 2.0, dy: 1.8, z: 0.14, dz: 1.8, c: '#B85D43', roof: '#475569', rh: 0.7, axis: 'y', feats: [
-    { t: 'door', f: 'E', x: 2.8, y: 4.6, c: '#78350F', altC: '#F59E0B' },
-  ]},
-  { k: 'box', x: 1.5, y: 4.3, dx: 0.45, dy: 0.45, z: 2.3, dz: 0.7, c: '#64748B' },
-  { k: 'box', x: 1.44, y: 4.24, dx: 0.57, dy: 0.57, z: 3.0, dz: 0.16, c: '#F59E0B', only: 'orig' },
-  { k: 'bldg', x: 5.8, y: 3.8, dx: 2.0, dy: 1.0, z: 2.1, dz: 0.65, c: '#78350F', rType: 'flat' },
-  { k: 'dome', x: 6.8, y: 4.3, z: 3.5, r: 1.32, h: 1.5, c: '#DC2626', altC: '#0D9488', cap: '#FDE047' },
-  { k: 'custom', x: 7.8, y: 4.3, z: 2.1, h: 1.0, only: 'orig', draw: (ctx, P, rx, ry, rz) => {
-    const t0 = P.p(rx, ry, rz + 0.52);
-    const t1 = P.p(rx + 0.95, ry, rz + 0.98);
-    const t2 = P.p(rx + 0.75, ry, rz + 0.12);
-    poly(ctx, [t0, t1, t2], '#F59E0B', '#1E293B', 1);
-  }},
-  { k: 'cyl', x: 6.2, y: 9.1, z: 0.14, r: 0.48, h: 0.92, c: '#B45309', top: '#F59E0B' },
-  { k: 'custom', x: 6.2, y: 9.1, z: 1.2, h: 0.4, only: 'orig', draw: (ctx, P, rx, ry, rz) => {
-    const gp = P.p(rx, ry, rz);
-    ctx.fillStyle = '#FFFDF5';
-    ctx.strokeStyle = '#1E293B';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.arc(gp.x, gp.y, 5.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-  }},
-  { k: 'boat', x: 9.2, y: 9.0, z: 0.14, len: 1.6, axis: 'x', c: '#92400E', sail: '#FFFBEB', altSail: '#0EA5E9' },
-  { k: 'box', x: 1.5, y: 9.8, dx: 1.2, dy: 0.65, z: 0.14, dz: 0.5, c: '#854D0E' },
-  { k: 'box', x: 1.72, y: 9.92, dx: 0.72, dy: 0.4, z: 0.64, dz: 0.1, c: '#38BDF8', only: 'orig' },
-  { k: 'lantern', x: 4.5, y: 9.4, z: 0.14, h: 0.9, c: '#FDE047', altC: '#FB7185' },
-  { k: 'lantern', x: 10.6, y: 5.5, z: 0.14, h: 0.9, c: '#FDE047', altC: '#34D399' },
+      B(1.0, 1.0, 3.0, 2.6, 2.2, '#F4EAD5', '#9A3412', { z: 0.12, rh: 0.9, ax: 'x', f: [Wn('S', 2.5, 3.6, 0.9, { shutter: '#0F766E', altShutter: '#DC2626' }), Dr('E', 4.0, 2.3, '#78350F')] }),
+      B(4.8, 1.1, 2.6, 2.3, 1.85, '#EFE2C9', '#334155', { z: 0.12, rh: 0.75, ax: 'y', f: [Aw('S', 6.1, 3.4, 1.0, 1.8, '#0284C7', { altA: '#F59E0B' })] }),
+      B(8.3, 1.2, 2.4, 2.4, 2.6, '#E8D8BC', '#B45309', { z: 0.12, rType: 'pyr', rh: 1.0, finial: '#FDE047', altFinial: null, f: [Ck('S', 9.5, 3.62, 1.45, 0.36, 300, 90, 60, 180)] }),
+      B(0.9, 6.2, 2.6, 2.3, 1.65, '#F5E7CE', '#475569', { z: 0.12, rh: 0.75, ax: 'y', f: [Wn('S', 2.2, 8.5, 0.75, { flower: true, flowerOnly: 'orig', flowerCol: '#F43F5E' })] }),
+      Bx(1.2, 9.6, 0.65, 0.65, 0.12, 0.55, '#9A3412'), Bx(1.3, 9.7, 0.45, 0.45, 0.67, 0.35, '#F59E0B', { o: 1 }),
+      C(4.6, 7.6, 0.16, 0.45, '#475569', { z: 0.12, top: '#FBBF24', o: 1 }),
+      Bt(7.6, 8.6, -0.24, 2.1, 'x', '#78350F', { sail: '#FFFBEB', altSail: '#DC2626', cabin: '#F8FAFC' }),
+      Bt(10.0, 7.0, -0.24, 1.45, 'y', '#0F766E', { sail: '#FEF3C7', cabin: '#FDE047', altCabin: null }),
+      Lt(4.6, 5.2, 0.12, 0.95, '#FDE047', { altC: '#34D399' }), Fg(2.5, 2.3, 3.2, 0.8, '#DC2626', { o: 1 }), T(4.6, 10.6, 0.68, '#3F8F47', { z: 0.12, blossom: '#F59E0B', altBlossom: null }),
     ],
-    buildDiffs: (P) => [
-  diffAnchor(P, 6.8, 4.3, 4.15, 34, 'w16-envelope', 'Skyship Canopy', 'Color'),
-  diffAnchor(P, 9.65, 2.5, 0.55, 24, 'w16-gondola', 'Mast Tower Door', 'Color'),
-  diffAnchor(P, 8.45, 4.3, 2.55, 23, 'w16-rudder', 'Skyship Tailfin', 'Prop'),
-  diffAnchor(P, 9.65, 1.85, 4.15, 22, 'w16-flag', 'Mooring Pennant', 'Color'),
-  diffAnchor(P, 2.1, 2.2, 2.5, 24, 'w16-crane', 'Gantry Crate', 'Prop'),
-  diffAnchor(P, 2.8, 4.6, 0.55, 23, 'w16-foundry', 'Foundry Door', 'Color'),
-  diffAnchor(P, 1.72, 4.52, 3.08, 22, 'w16-chimney', 'Foundry Cap', 'Prop'),
-  diffAnchor(P, 2.6, 8.8, 0.9, 22, 'w16-atelierwin', 'Atelier Window', 'Color'),
-  diffAnchor(P, 4.12, 7.5, 1.05, 22, 'w16-clock', 'Atelier Clock', 'Geometry'),
-  diffAnchor(P, 2.66, 7.57, 2.26, 22, 'w16-skylight', 'Roof Skylight', 'Color'),
-  diffAnchor(P, 6.2, 9.1, 1.1, 22, 'w16-tank', 'Steam Gauge', 'Prop'),
-  diffAnchor(P, 9.2, 9.0, 0.55, 26, 'w16-anchor', 'Skiff Sail', 'Color'),
-  diffAnchor(P, 2.08, 10.12, 0.65, 22, 'w16-scroll', 'Blueprint Scroll', 'Prop'),
-  diffAnchor(P, 10.6, 5.5, 0.95, 22, 'w16-eastlamp', 'Drydock Lamp', 'Color'),
+    diffs: [
+      da(2.5, 3.6, 1.15, 22, 'w16b-shutter', 'Loft Shutters'), da(2.5, 2.3, 3.6, 22, 'w16b-flag', 'Loft Pennant'),
+      da(6.1, 3.6, 1.1, 24, 'w16b-awn', 'Chandler Awning'), da(9.5, 2.4, 3.9, 22, 'w16b-finial', 'Tower Finial'),
+      da(9.5, 3.62, 1.55, 22, 'w16b-clock', 'Harbor Clock'), da(4.6, 10.6, 1.35, 23, 'w16b-tree', 'Citrus Blooms'),
+      da(4.6, 5.2, 0.95, 22, 'w16b-lamp', 'Slipway Lamp'), da(2.2, 8.5, 0.85, 22, 'w16b-flower', 'Shed Flowers'),
+      da(1.52, 9.92, 0.72, 22, 'w16b-crate', 'Timber Crate'), da(4.6, 7.6, 0.35, 22, 'w16b-bollard', 'Dock Bollard'),
+      da(7.6, 8.6, 0.45, 28, 'w16b-sail', 'Brigantine Sail'), da(10.0, 7.0, 0.15, 24, 'w16b-skiff', 'Tender Cabin'),
+    ],
+  }),
+
+  makeWorld({
+    id: 'spice-bazaar', index: 17, s: 4, title: 'Saffron Spice Bazaar',
+    subtitle: 'Terraced spice stalls, caravanserai dome & brass lanterns',
+    sky: ['#6CB8E6', '#C7E7F8', '#FBE0B4', '#F59E0B', '#DC2626', '#0D9488'],
+    pl: ['#EAD0A0', '#C59660', '#7C5430'],
+    waters: [wt(6.2, 6.8, 4.5, 4.2, 0.48, '#22D3EE', '#0E7490', '#DEC18E')],
+    pads: [pd(0.4, 0.4, 11.2, 6.0, '#E4C48C', 'tile'), pd(0.4, 6.4, 5.5, 5.2, '#DFBD82')],
+    items: [
+      B(3.8, 1.0, 3.6, 2.8, 2.3, '#EFE0C4', null, { z: 0.1, rType: 'flat', f: [Dr('S', 5.6, 3.8, '#7C2D12', { h: 1.4 }), Wn('S', 4.4, 3.8, 1.1, { shutter: '#0D9488', altShutter: '#DC2626' })] }),
+      Dm(5.6, 2.4, 2.4, 1.2, 1.3, '#D97706', { altC: '#0284C7', cap: '#FDE047' }),
+      B(0.9, 1.3, 2.3, 2.2, 1.85, '#E7C896', '#B45309', { z: 0.1, rh: 0.72, ax: 'x', f: [Aw('S', 2.05, 3.5, 1.0, 1.7, '#DC2626', { altA: '#0F766E', b: '#FDE047' })] }),
+      B(8.1, 1.2, 2.7, 2.4, 2.5, '#EAD2A6', '#0F766E', { z: 0.1, rType: 'pyr', rh: 0.9, finial: '#FDE047', altFinial: null, f: [Wn('S', 9.45, 3.6, 1.3, { shutter: '#B45309' })] }),
+      B(0.9, 6.8, 2.4, 2.2, 1.65, '#EFE0C4', '#C85A3F', { z: 0.1, rh: 0.72, ax: 'y', f: [Aw('S', 2.1, 9.0, 0.9, 1.6, '#F59E0B', { altA: '#1D4ED8' })] }),
+      Bx(4.2, 7.1, 0.75, 0.7, 0.1, 0.45, '#9A3412'), C(4.58, 7.45, 0.25, 0.22, '#FACC15', { z: 0.55, top: '#FDE047', o: 1 }),
+      U(4.1, 9.8, 0.1, 0.8, '#DC2626', { altA: '#0D9488' }), Lt(6.6, 5.4, 0.1, 0.95, '#FDE047', { altC: '#22D3EE' }), Lt(10.6, 5.2, 0.1, 0.95, '#FB7185'),
+      Pl(1.3, 10.6, 1.8, '#16A34A', { z: 0.1, altC: '#D97706' }), C(8.5, 8.9, 0.75, 0.5, '#E5D8BF', { z: -0.1, top: '#F8F2E4' }), Bx(8.44, 8.84, 0.14, 0.14, 0.4, 0.35, '#F59E0B', { o: 1 }),
+      C(8.1, 4.8, 0.25, 0.55, '#B45309', { z: 0.1, top: '#F59E0B', o: 1 }), Fg(2.05, 2.4, 2.65, 0.8, '#0D9488', { o: 1 }),
+    ],
+    diffs: [
+      da(5.6, 2.4, 3.1, 34, 'w17-dome', 'Bazaar Dome'), da(4.4, 3.8, 1.4, 22, 'w17-shutter', 'Arcade Shutters'),
+      da(2.05, 3.7, 1.1, 26, 'w17-awn1', 'West Spice Canopy'), da(2.05, 2.4, 3.1, 22, 'w17-flag', 'West Pennant'),
+      da(9.45, 2.4, 3.65, 22, 'w17-finial', 'Tower Finial'), da(2.1, 9.2, 1.0, 26, 'w17-awn2', 'South Canopy'),
+      da(4.58, 7.45, 0.65, 22, 'w17-spice', 'Saffron Basket'), da(4.1, 9.8, 0.9, 24, 'w17-umb', 'Market Parasol'),
+      da(6.6, 5.4, 0.95, 22, 'w17-lamp', 'Plaza Lamp'), da(1.3, 10.6, 1.5, 28, 'w17-palm', 'Corner Palm'),
+      da(8.5, 8.9, 0.55, 22, 'w17-spout', 'Pool Spout'), da(8.1, 4.8, 0.4, 22, 'w17-jar', 'Spice Amphora'),
+    ],
+  }),
+
+  makeWorld({
+    id: 'canal-apothecary', index: 18, s: 4, title: 'Canal Lock Apothecary',
+    subtitle: 'Stone lock bridge, herbalist greenhouse & apothecary barge',
+    sky: ['#8AC4E8', '#D8ECFA', '#F7EBD5', '#10B981', '#0284C7', '#D97706'],
+    pl: ['#DFD6C2', '#9E927E', '#63594D'],
+    waters: [wt(4.5, 0.4, 3.0, 11.2, 0.6, '#2DD4BF', '#0F766E', '#CBD5E1')],
+    pads: [pd(0.4, 0.4, 4.0, 11.2, '#DCD4C0'), pd(7.6, 0.4, 4.0, 11.2, '#DCD4C0')],
+    items: [
+      B(0.9, 1.1, 2.8, 2.6, 2.2, '#F5E7CE', '#0F766E', { z: 0.1, rh: 0.85, ax: 'x', f: [Wn('S', 2.3, 3.7, 0.95, { shutter: '#B45309', altShutter: '#0284C7' }), Wn('E', 3.7, 2.4, 0.95, { flower: true, flowerOnly: 'orig', flowerCol: '#F43F5E' })] }),
+      B(8.1, 1.2, 2.7, 2.5, 2.4, '#EFE2C9', '#B45309', { z: 0.1, rType: 'pyr', rh: 0.95, finial: '#FDE047', altFinial: null, f: [Ck('S', 9.45, 3.72, 1.45, 0.36, 300, 120, 60, 240), Ck('N', 9.45, 1.18, 1.45, 0.36, 300, 300, 60, 60)] }),
+      B(0.9, 7.2, 2.6, 2.3, 1.65, '#ECE4D4', null, { z: 0.1, rType: 'flat', f: [Wn('S', 2.2, 9.5, 0.45, { glass: '#A5F3FC', altGlass: '#FDE68A' })] }),
+      Dm(2.2, 8.35, 1.75, 0.95, 1.05, '#7DD3FC', { cap: '#F59E0B' }),
+      B(8.2, 6.8, 2.6, 2.4, 1.75, '#F4EAD5', '#334155', { z: 0.1, rh: 0.75, ax: 'y', f: [Aw('S', 9.5, 9.2, 0.95, 1.7, '#059669', { altA: '#DC2626' }), Dr('W', 8.2, 8.0, '#7C2D12')] }),
+      Bx(4.1, 4.7, 3.8, 1.4, 0.3, 0.34, '#94A3B8'), Lt(6.0, 4.85, 0.64, 0.72, '#FDE047', { altC: '#34D399' }),
+      Bt(6.0, 9.1, -0.22, 1.9, 'y', '#78350F', { cabin: '#0F766E', altCabin: null }), T(2.1, 5.5, 0.74, '#3F8F47', { z: 0.1, blossom: '#F472B6', altBlossom: null }),
+      U(1.1, 10.8, 0.1, 0.78, '#0284C7', { altA: '#EA580C' }), C(7.9, 4.2, 0.16, 0.42, '#475569', { z: 0.1, top: '#FBBF24', o: 1 }), Bx(10.5, 5.2, 0.6, 0.55, 0.1, 0.45, '#A16207', { o: 1 }),
+    ],
+    diffs: [
+      da(2.3, 3.7, 1.25, 22, 'w18-shutter', 'Apothecary Shutters'), da(3.7, 2.4, 1.15, 22, 'w18-flower', 'Window Herbs'),
+      da(9.45, 2.45, 3.65, 22, 'w18-finial', 'Clocktower Finial'), da(9.45, 3.72, 1.55, 22, 'w18-clock', 'Lock Clock'),
+      da(2.2, 9.5, 0.85, 24, 'w18-pane', 'Herbarium Glass'), da(9.5, 9.4, 1.05, 25, 'w18-awning', 'Shop Awning'),
+      da(6.0, 4.85, 1.35, 22, 'w18-lamp', 'Lock Bridge Lamp'), da(6.0, 9.1, 0.15, 26, 'w18-barge', 'Herb Barge Cabin'),
+      da(2.1, 5.5, 1.3, 24, 'w18-tree', 'Cherry Blossoms'), da(1.1, 10.8, 0.85, 24, 'w18-umb', 'Quay Parasol'),
+      da(7.9, 4.2, 0.35, 22, 'w18-bollard', 'Lock Bollard'), da(10.8, 5.47, 0.35, 22, 'w18-crate', 'Herb Crate'),
+    ],
+  }),
+
+  makeWorld({
+    id: 'glacier-cableway', index: 19, s: 4, title: 'Glacier Cableway Lodge',
+    subtitle: 'High-ridge cable pylon, timber lodge, icy basin & snow pines',
+    sky: ['#6BA2CF', '#C5DDF2', '#F7EFE8', '#E2E8F0', '#0284C7', '#DC2626'],
+    pl: ['#EFF4F9', '#94A3B8', '#475569'],
+    waters: [wt(6.2, 6.2, 4.8, 4.6, 0.3, '#BAE6FD', '#7DD3FC', '#E2E8F0')],
+    pads: [pd(0.6, 0.6, 10.8, 5.0, '#DCE6F0', 'cobble', { h: 0.45 }), pd(0.8, 6.0, 4.8, 5.2, '#D8E2EC', 'plank')],
+    items: [
+      B(3.2, 1.2, 3.8, 3.0, 2.1, '#9A5B32', '#E2E8F0', { z: 0.45, rh: 1.2, ax: 'y', courses: 4, f: [Dr('S', 4.6, 4.2, '#451A03'), Wn('S', 6.0, 4.2, 0.7, { glass: '#FDE68A', shutter: '#15803D', altShutter: '#DC2626' })] }),
+      Bx(5.9, 1.5, 0.52, 0.52, 3.2, 0.9, '#64748B'), Bx(5.82, 1.42, 0.68, 0.68, 4.1, 0.16, '#D97706', { o: 1 }),
+      B(8.2, 1.4, 2.2, 2.2, 2.5, '#64748B', '#DC2626', { z: 0.45, altRoof: '#0284C7', rType: 'pyr', rh: 0.85, finial: '#FDE047' }), Fg(4.0, 2.7, 3.75, 0.75, '#FACC15', { o: 1 }),
+      B(1.0, 6.2, 2.4, 2.2, 1.65, '#A6683C', '#CBD5E1', { z: 0.12, rh: 0.75, ax: 'x', f: [Ck('S', 2.2, 8.42, 0.95, 0.34, 300, 60, 0, 180)] }),
+      Pn(1.4, 2.4, 2.6, 0.72, '#1E6B52', { z: 0.45, snow: true }), Bx(1.32, 2.32, 0.18, 0.18, 3.15, 0.22, '#FACC15', { o: 1 }),
+      Pn(10.6, 4.8, 1.9, 0.56, '#1E6B52', { z: 0.45, snow: true, o: 1 }), Lt(4.3, 5.2, 0.45, 0.9, '#FDE047', { altC: '#22D3EE' }),
+      Bx(1.6, 9.6, 1.35, 0.75, 0.12, 0.42, '#DC2626', { altC: '#0D9488' }), Bx(8.1, 8.4, 0.95, 0.58, -0.04, 0.22, '#B45309', { o: 1 }),
+      U(4.4, 8.8, 0.12, 0.78, '#DC2626', { altA: '#2563EB' }), Bx(7.3, 4.6, 0.6, 0.55, 0.45, 0.4, '#9A3412', { o: 1 }),
+    ],
+    diffs: [
+      da(1.4, 2.4, 3.25, 22, 'w19-star', 'Pine Star'), da(6.16, 1.76, 4.18, 22, 'w19-chimney', 'Chimney Cap'),
+      da(6.0, 4.2, 1.0, 22, 'w19-shutter', 'Lodge Shutters'), da(9.3, 2.5, 3.3, 36, 'w19-pylonroof', 'Cableway Roof'),
+      da(4.0, 2.7, 4.15, 22, 'w19-flag', 'Lodge Pennant'), da(2.2, 8.42, 1.05, 22, 'w19-clock', 'Ticket Clock'),
+      da(4.3, 5.2, 1.35, 22, 'w19-lamp', 'Ridge Lantern'), da(2.28, 9.98, 0.35, 24, 'w19-sleigh', 'Timber Sleigh'),
+      da(4.4, 8.8, 0.85, 24, 'w19-umb', 'Deck Parasol'), da(8.58, 8.69, 0.08, 23, 'w19-sled', 'Pond Sled'),
+      da(7.6, 4.88, 0.65, 22, 'w19-crate', 'Gear Crate'), da(10.6, 4.8, 1.4, 30, 'w19-eastpine', 'East Ridge Pine'),
+    ],
+  }),
+
+  makeWorld({
+    id: 'moonlit-citadel', index: 20, s: 4, title: 'Moonlit Lantern Citadel',
+    subtitle: 'Stone gatehouse, glowing paper lanterns & crescent canal bridge',
+    sky: ['#7BA8D8', '#C7DCEB', '#F7E2CC', '#1E3A8A', '#F59E0B', '#EF4444'],
+    pl: ['#CFC9B8', '#958C7C', '#554F47'],
+    waters: [wt(4.5, 5.5, 3.4, 5.8, 0.56, '#38BDF8', '#0369A1', '#CBD5E1')],
+    pads: [pd(0.4, 0.4, 11.2, 4.9, '#D8D2C2'), pd(0.4, 5.5, 3.9, 5.8, '#D6CEBE'), pd(8.1, 5.5, 3.5, 5.8, '#D6CEBE')],
+    items: [
+      B(4.1, 1.0, 3.6, 2.8, 2.8, '#E6DEC8', '#1E3A8A', { z: 0.1, rType: 'pyr', rh: 1.15, finial: '#FDE047', altFinial: null, courses: 5, f: [Dr('S', 5.9, 3.8, '#7C2D12', { h: 1.4 }), Wn('S', 4.7, 3.8, 1.5, { glass: '#FDE68A', shutter: '#DC2626', altShutter: '#0D9488' })] }),
+      B(1.0, 1.2, 2.3, 2.2, 2.1, '#EFE5D0', '#DC2626', { z: 0.1, rh: 0.85, ax: 'x', f: [Aw('S', 2.15, 3.4, 1.05, 1.6, '#1E3A8A', { altA: '#F59E0B' })] }),
+      B(8.3, 1.2, 2.4, 2.2, 2.1, '#EFE5D0', '#334155', { z: 0.1, rh: 0.85, ax: 'y', f: [Wn('S', 9.5, 3.4, 0.95, { flower: true, flowerOnly: 'orig', flowerCol: '#F43F5E' })] }),
+      B(0.9, 6.4, 2.5, 2.3, 1.7, '#F3E9D4', '#475569', { z: 0.1, rh: 0.75, ax: 'x', f: [Dr('E', 3.4, 7.55, '#78350F', { altC: '#0F766E' })] }),
+      B(8.4, 6.4, 2.5, 2.3, 1.7, '#F3E9D4', '#B45309', { z: 0.1, rh: 0.75, ax: 'y', f: [Wn('S', 9.65, 8.7, 0.75, { shutter: '#1E3A8A', altShutter: '#DC2626' })] }),
+      Bx(4.1, 6.9, 4.2, 1.3, 0.28, 0.32, '#B91C1C'), Lt(6.2, 7.05, 0.6, 0.68, '#FDE047', { altC: '#34D399' }),
+      Bt(6.2, 9.9, -0.22, 1.75, 'x', '#78350F', { cabin: '#FDE68A', altCabin: null }),
+      Lt(3.8, 4.7, 0.1, 0.95, '#FB7185', { altC: '#FDE047' }), Lt(8.3, 4.7, 0.1, 0.95, '#FDE047'),
+      T(1.8, 10.2, 0.74, '#3F8F47', { z: 0.1, blossom: '#F472B6', altBlossom: null }), Fg(9.5, 2.3, 3.05, 0.8, '#EF4444', { o: 1 }), U(9.7, 10.1, 0.1, 0.76, '#1E3A8A', { altA: '#DC2626' }),
+    ],
+    diffs: [
+      da(5.9, 2.4, 4.15, 22, 'w20-finial', 'Citadel Spire'), da(4.7, 3.8, 1.8, 22, 'w20-shutter', 'Keep Shutters'),
+      da(2.15, 3.6, 1.15, 25, 'w20-awn', 'West Gate Awning'), da(9.5, 3.4, 1.05, 22, 'w20-flower', 'East Flowerbox'),
+      da(9.5, 2.3, 3.45, 22, 'w20-flag', 'East Pennant'), da(3.4, 7.55, 0.5, 24, 'w20-door', 'Guardhouse Door'),
+      da(9.65, 8.7, 1.05, 22, 'w20-southshut', 'South Shutters'), da(6.2, 7.05, 1.25, 22, 'w20-bridgelamp', 'Bridge Lantern'),
+      da(6.2, 9.9, 0.12, 25, 'w20-boat', 'Canal Skiff'), da(3.8, 4.7, 0.95, 22, 'w20-westlamp', 'West Plaza Lamp'),
+      da(1.8, 10.2, 1.35, 24, 'w20-tree', 'Sakura Blossoms'), da(9.7, 10.1, 0.85, 24, 'w20-umb', 'Courtyard Parasol'),
+    ],
+  }),
+
+  makeWorld({
+    id: 'clockmaker-arcade', index: 21, s: 5, title: 'Clockmaker Grand Arcade',
+    subtitle: 'Twin brass clocktowers, glass arcade roof & sundial plaza',
+    sky: ['#82B9E0', '#D8EAF8', '#F7E7CE', '#D97706', '#0F766E', '#E11D48'],
+    pl: ['#D8CFC0', '#A29684', '#635B50'],
+    pads: [pd(0.4, 0.4, 11.2, 11.2, '#DFD6C4'), pd(3.6, 5.0, 4.8, 5.2, '#EAE2D2', 'tile', { z: 0.04, h: 0.06 })],
+    items: [
+      B(4.3, 1.2, 3.2, 2.5, 2.2, '#EFE2C9', null, { z: 0.1, rType: 'flat', f: [Dr('S', 5.9, 3.7, '#7C2D12', { h: 1.35 })] }),
+      Dm(5.9, 2.45, 2.3, 1.25, 1.35, '#7DD3FC', { altC: '#34D399', cap: '#F59E0B' }),
+      B(1.1, 1.2, 2.2, 2.2, 3.2, '#EBD8B7', '#0F766E', { z: 0.1, rType: 'pyr', rh: 1.0, finial: '#FDE047', altFinial: null, f: [Ck('S', 2.2, 3.42, 2.1, 0.42, 300, 90, 60, 210)] }),
+      B(8.5, 1.2, 2.2, 2.2, 3.2, '#EBD8B7', '#B45309', { z: 0.1, rType: 'pyr', rh: 1.0, finial: '#FDE047', f: [Ck('S', 9.6, 3.42, 2.1, 0.42, 60, 240, 0, 180)] }),
+      B(0.9, 4.9, 2.4, 3.0, 2.0, '#F5E7CE', '#C85A3F', { z: 0.1, rh: 0.8, ax: 'y', f: [Aw('S', 2.1, 7.9, 1.0, 1.8, '#DC2626', { altA: '#0D9488' })] }),
+      B(8.5, 4.9, 2.4, 3.0, 2.0, '#F5E7CE', '#334155', { z: 0.1, rh: 0.8, ax: 'y', f: [Wn('S', 9.7, 7.9, 1.0, { shutter: '#047857', altShutter: '#C2410C' }), Wn('E', 10.9, 6.4, 1.0, { shutter: '#047857', flower: true, flowerOnly: 'orig', flowerCol: '#F43F5E' })] }),
+      C(5.9, 7.3, 0.72, 0.55, '#E5D8BF', { z: 0.1, top: '#F8F2E4' }), Bx(5.84, 7.24, 0.14, 0.14, 0.65, 0.35, '#F59E0B', { o: 1 }),
+      U(2.8, 9.7, 0.1, 0.78, '#1D4ED8', { altA: '#E11D48' }), U(9.1, 9.7, 0.1, 0.78, '#E11D48', { altA: '#0F766E' }),
+      Lt(4.0, 5.2, 0.1, 0.95, '#FDE047', { altC: '#34D399' }), Lt(7.8, 5.2, 0.1, 0.95, '#FDE047'),
+      Bx(5.4, 9.6, 0.8, 0.65, 0.1, 0.48, '#9A3412'), Bx(5.5, 9.7, 0.55, 0.45, 0.58, 0.32, '#FACC15', { o: 1 }),
+      Fg(9.6, 2.3, 4.2, 0.75, '#EF4444', { o: 1 }), T(1.3, 10.2, 0.68, '#4D8B55', { z: 0.1, blossom: '#F472B6', altBlossom: null }),
+    ],
+    diffs: [
+      da(5.9, 2.45, 3.0, 34, 'w21-dome', 'Arcade Glass Dome'), da(2.2, 2.3, 4.4, 22, 'w21-westfinial', 'West Spire Finial'),
+      da(2.2, 3.42, 2.2, 22, 'w21-westclock', 'West Clock Hands'), da(9.6, 3.42, 2.2, 22, 'w21-eastclock', 'East Clock Hands'),
+      da(9.6, 2.3, 4.6, 22, 'w21-eastflag', 'East Pennant'), da(2.1, 8.1, 1.1, 25, 'w21-awn', 'Horology Awning'),
+      da(9.7, 7.9, 1.3, 22, 'w21-shutter', 'Shop Shutters'), da(10.9, 6.4, 1.1, 22, 'w21-flower', 'Shop Flowerbox'),
+      da(5.9, 7.3, 0.8, 22, 'w21-sundial', 'Sundial Gnomon'), da(4.0, 5.2, 0.95, 22, 'w21-lamp', 'Arcade Lamp'),
+      da(2.8, 9.7, 0.85, 24, 'w21-umb1', 'West Café Parasol'), da(9.1, 9.7, 0.85, 24, 'w21-umb2', 'East Café Parasol'),
+      da(5.78, 9.92, 0.7, 22, 'w21-crate', 'Delivery Crate'), da(1.3, 10.2, 1.2, 24, 'w21-tree', 'Courtyard Blossoms'),
+    ],
+  }),
+
+  makeWorld({
+    id: 'lotus-shrine', index: 22, s: 5, title: 'Floating Lotus Shrine',
+    subtitle: 'Jade lagoon sanctuary, twin vermilion bridges & koi pavilions',
+    sky: ['#A4D4EE', '#E3EEF7', '#FCE4DC', '#EC4899', '#DC2626', '#14B8A6'],
+    pl: ['#8AB178', '#9C8B74', '#5E5143'],
+    waters: [wt(0.6, 4.5, 10.8, 6.9, 0.56, '#2DD4BF', '#0F766E', '#CBD5E1')],
+    pads: [pd(0.4, 0.4, 11.2, 4.0, '#DCD8CD'), pd(4.0, 5.5, 4.0, 4.0, '#E6DFCE', 'tile', { z: 0.04, h: 0.14 })],
+    items: [
+      B(4.6, 5.9, 2.8, 2.8, 1.65, '#F5E7CE', '#DC2626', { z: 0.18, rType: 'pyr', rh: 1.05, finial: '#FDE047', altFinial: null, f: [Dr('S', 6.0, 8.7, '#7C2D12', { altC: '#0F766E' })] }),
+      B(1.0, 0.9, 2.4, 2.2, 1.75, '#F2E5CD', '#334155', { z: 0.12, rh: 0.75, ax: 'x', f: [Wn('S', 2.2, 3.1, 0.75, { glass: '#FEF3C7', altGlass: '#0F766E' })] }),
+      B(8.4, 0.9, 2.4, 2.2, 1.75, '#F2E5CD', '#B45309', { z: 0.12, rh: 0.75, ax: 'y', f: [Aw('S', 9.6, 3.1, 0.9, 1.6, '#DC2626', { altA: '#0284C7' }), Dr('E', 10.8, 2.0, '#7C2D12', { altC: '#F59E0B' })] }),
+      Bx(5.3, 3.8, 1.4, 2.0, 0.25, 0.28, '#DC2626'), Bx(1.8, 6.7, 2.3, 1.3, 0.25, 0.28, '#DC2626'),
+      Lt(5.45, 4.8, 0.53, 0.58, '#FDE047', { altC: '#34D399' }), Lt(2.9, 6.85, 0.53, 0.58, '#FDE047', { altC: '#38BDF8' }),
+      T(4.5, 1.8, 0.8, '#F472B6', { z: 0.12, blossom: '#FFF1F2', altBlossom: null }), T(7.3, 1.8, 0.75, '#65A30D', { z: 0.12, altC: '#0D9488' }),
+      Bt(2.6, 9.6, -0.22, 1.8, 'x', '#854D0E', { cabin: '#FDE68A', altCabin: null }),
+      Bt(9.6, 9.4, -0.22, 1.7, 'y', '#78350F', { sail: '#FFFBEB', altSail: '#EC4899' }),
+      U(9.6, 5.4, 0.18, 0.76, '#DC2626', { altA: '#2563EB' }),
+      Bx(0.7, 3.6, 0.48, 0.48, 0.12, 0.55, '#CBD5E1', { o: 1 }), B(0.64, 3.54, 0.6, 0.6, 0.04, '#475569', '#475569', { z: 0.67, rType: 'pyr', rh: 0.26, o: 1 }),
+      Fg(7.6, 3.6, 0.12, 0.9, '#EC4899', { o: 1 }),
+    ],
+    diffs: [
+      da(6.0, 7.3, 2.95, 22, 'w22-finial', 'Shrine Spire'), da(6.0, 8.7, 0.65, 22, 'w22-door', 'Shrine Door'),
+      da(2.2, 3.1, 1.0, 24, 'w22-shoji', 'West Shoji'), da(9.6, 3.3, 1.0, 24, 'w22-awn', 'East Awning'),
+      da(5.45, 4.8, 1.05, 22, 'w22-lamp1', 'North Bridge Lamp'), da(4.5, 1.8, 1.35, 24, 'w22-sakura', 'Sakura Petals'),
+      da(7.6, 3.6, 0.95, 22, 'w22-flag', 'Terrace Pennant'), da(0.94, 3.84, 0.55, 22, 'w22-stonelamp', 'Stone Lantern'),
+      da(2.6, 9.6, 0.12, 26, 'w22-skiff', 'Lagoon Skiff'), da(9.6, 9.4, 0.45, 26, 'w22-sail', 'Lotus Sail'),
+      da(9.6, 5.4, 0.85, 24, 'w22-umb', 'East Parasol'), da(2.9, 6.85, 1.05, 22, 'w22-lamp2', 'West Bridge Lamp'),
+      da(7.3, 1.8, 1.3, 24, 'w22-tree2', 'Garden Pine'), da(10.8, 2.0, 0.5, 22, 'w22-westdoor', 'East Pavilion Door'),
+    ],
+  }),
+
+  makeWorld({
+    id: 'emerald-terminus', index: 23, s: 5, title: 'Emerald Railway Terminus',
+    subtitle: 'Vaulted train shed, locomotive, brass clock & signal gantry',
+    sky: ['#7DBAE3', '#D0EAFA', '#F7E7CE', '#047857', '#D97706', '#475569'],
+    pl: ['#88B474', '#94A3B8', '#475569'],
+    pads: [pd(0.4, 0.4, 11.2, 3.4, '#CBD5E1'), pd(0.4, 4.2, 11.2, 7.4, '#DFD6C3')],
+    items: [
+      Bx(0.4, 1.4, 11.2, 1.4, 0.1, 0.14, '#64748B', { tex: 'plank' }),
+      B(4.0, 1.5, 3.2, 1.2, 1.0, '#047857', '#334155', { z: 0.24, rh: 0.32, ax: 'x', f: [Wn('S', 5.6, 2.7, 0.4, { glass: '#FDE68A', altGlass: '#38BDF8' })] }),
+      C(7.4, 2.1, 0.35, 0.7, '#B45309', { z: 1.24, top: '#F59E0B', o: 1 }),
+      B(2.2, 4.6, 4.4, 3.0, 2.2, '#F5E7CE', '#047857', { z: 0.1, rh: 1.15, ax: 'x', f: [
+        Ck('S', 5.2, 7.62, 1.35, 0.4, 300, 120, 60, 240), Dr('S', 2.8, 7.6, '#7C2D12', { altC: '#0F766E' }),
+        Wn('E', 6.6, 6.1, 0.95, { shutter: '#047857', altShutter: '#DC2626' }),
+      ]}),
+      B(7.8, 4.8, 2.7, 2.5, 1.85, '#EFE0C4', '#B45309', { z: 0.1, rh: 0.8, ax: 'y', f: [Aw('S', 9.15, 7.3, 0.95, 1.8, '#047857', { altA: '#DC2626' }), Wn('E', 10.5, 6.05, 0.9, { flower: true, flowerOnly: 'orig', flowerCol: '#F43F5E' })] }),
+      B(0.8, 8.8, 2.1, 1.8, 1.35, '#F3E5CA', '#475569', { z: 0.1, rh: 0.65, ax: 'x', f: [Aw('S', 1.85, 10.6, 0.8, 1.4, '#0284C7', { altA: '#F59E0B' })] }),
+      U(4.4, 9.7, 0.1, 0.8, '#047857', { altA: '#F59E0B' }), Lt(7.1, 8.4, 0.1, 1.0, '#FDE047', { altC: '#34D399' }),
+      Bx(9.3, 9.2, 0.75, 0.65, 0.1, 0.48, '#9A3412'), Bx(9.4, 9.3, 0.55, 0.45, 0.58, 0.34, '#EAB308', { o: 1 }),
+      Pn(1.2, 5.2, 2.2, 0.62, '#1E6B52', { z: 0.1, snow: true }), Pn(10.6, 2.5, 1.8, 0.52, '#1E6B52', { z: 0.1, o: 1 }),
+      Fg(4.4, 6.1, 3.45, 0.8, '#FACC15', { altC: '#EF4444' }), T(6.6, 10.2, 0.7, '#4D8B55', { z: 0.1, blossom: '#F472B6', altBlossom: null }),
+    ],
+    diffs: [
+      da(5.6, 2.7, 0.85, 22, 'w23-locowin', 'Coach Window'), da(7.4, 2.1, 1.6, 22, 'w23-funnel', 'Brass Smokestack'),
+      da(5.2, 7.62, 1.45, 22, 'w23-clock', 'Terminus Clock'), da(2.8, 7.6, 0.55, 22, 'w23-door', 'Station Door'),
+      da(6.6, 6.1, 1.25, 22, 'w23-shutter', 'East Shutters'), da(10.5, 6.05, 1.0, 22, 'w23-flower', 'Café Flowers'),
+      da(4.4, 6.1, 3.85, 22, 'w23-flag', 'Terminus Pennant'), da(9.15, 7.5, 1.05, 24, 'w23-awn', 'Café Awning'),
+      da(4.4, 9.7, 0.9, 24, 'w23-umb', 'Plaza Parasol'), da(7.1, 8.4, 1.0, 22, 'w23-lamp', 'Platform Lamp'),
+      da(9.68, 9.52, 0.75, 22, 'w23-luggage', 'Porter Trunk'), da(10.6, 2.5, 1.15, 23, 'w23-pine', 'Trackside Pine'),
+      da(6.6, 10.2, 1.3, 24, 'w23-tree', 'Square Blossoms'), da(1.85, 10.8, 0.9, 24, 'w23-shed', 'Signal Box Awning'),
+    ],
+  }),
+
+  makeWorld({
+    id: 'skyship-drydock', index: 24, s: 5, title: 'Skyship Drydock Atelier',
+    subtitle: 'Moored brass airship, gantry crane, steam tanks & atelier',
+    sky: ['#6BA7D6', '#BFE0F5', '#F7E1BE', '#D97706', '#0D9488', '#E11D48'],
+    pl: ['#D8CEBA', '#8D7F71', '#524942'],
+    pads: [pd(4.4, 2.2, 6.4, 5.6, '#A67249', 'plank', { h: 0.14 }), pd(0.4, 0.4, 3.8, 11.2, '#CFC5B1')],
+    items: [
+      B(9.0, 1.2, 1.3, 1.3, 3.5, '#475569', null, { z: 0.14, rType: 'flat', courses: 5, f: [Dr('S', 9.65, 2.5, '#78350F', { altC: '#0D9488' })] }),
+      Fg(9.65, 1.85, 3.64, 0.9, '#EF4444', { altC: '#FBBF24' }),
+      Bx(0.9, 1.2, 0.65, 0.65, 0.14, 3.6, '#B45309'), Bx(0.9, 1.2, 1.6, 0.5, 3.74, 0.34, '#D97706'),
+      { k: 'custom', x: 2.1, y: 2.2, z: 2.8, h: 1.0, o: 1, draw: (ctx, P, rx, ry, rz) => {
+        const t = P.p(rx, ry, rz + 0.94), e = P.p(rx, ry, rz);
+        ctx.strokeStyle = '#334155'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(t.x, t.y); ctx.lineTo(e.x, e.y); ctx.stroke();
+        isoBox(ctx, P, rx - 0.32, ry - 0.32, rz - 0.6, 0.65, 0.65, 0.6, '#C08552', false);
+      }},
+      B(1.1, 6.2, 3.0, 2.6, 1.65, '#EFE3CC', '#334155', { z: 0.14, rh: 1.0, ax: 'x', f: [Wn('S', 2.6, 8.8, 0.55, { glass: '#FDE68A', altGlass: '#38BDF8' }), Ck('E', 4.12, 7.5, 0.95, 0.34, 300, 150, 60, 240)] }),
+      Bx(2.3, 7.3, 0.72, 0.55, 2.2, 0.12, '#FBBF24', { altC: '#38BDF8' }),
+      B(0.8, 3.7, 2.0, 1.8, 1.8, '#B85D43', '#475569', { z: 0.14, rh: 0.7, ax: 'y', f: [Dr('E', 2.8, 4.6, '#78350F', { altC: '#F59E0B' })] }),
+      Bx(1.5, 4.3, 0.45, 0.45, 2.3, 0.7, '#64748B'), Bx(1.44, 4.24, 0.57, 0.57, 3.0, 0.16, '#F59E0B', { o: 1 }),
+      B(5.8, 3.8, 2.0, 1.0, 0.65, '#78350F', null, { z: 2.1, rType: 'flat' }), Dm(6.8, 4.3, 3.5, 1.32, 1.5, '#DC2626', { altC: '#0D9488', cap: '#FDE047' }),
+      { k: 'custom', x: 7.8, y: 4.3, z: 2.1, h: 1.0, o: 1, draw: (ctx, P, rx, ry, rz) => {
+        poly(ctx, [P.p(rx, ry, rz + 0.52), P.p(rx + 0.95, ry, rz + 0.98), P.p(rx + 0.75, ry, rz + 0.12)], '#F59E0B', '#1E293B', 1);
+      }},
+      C(6.2, 9.1, 0.48, 0.92, '#B45309', { z: 0.14, top: '#F59E0B' }),
+      { k: 'custom', x: 6.2, y: 9.1, z: 1.2, h: 0.4, o: 1, draw: (ctx, P, rx, ry, rz) => {
+        const gp = P.p(rx, ry, rz); ctx.fillStyle = '#FFFDF5'; ctx.strokeStyle = '#1E293B'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(gp.x, gp.y, 5.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }},
+      Bt(9.2, 9.0, 0.14, 1.6, 'x', '#92400E', { sail: '#FFFBEB', altSail: '#0EA5E9' }),
+      Bx(1.5, 9.8, 1.2, 0.65, 0.14, 0.5, '#854D0E'), Bx(1.72, 9.92, 0.72, 0.4, 0.64, 0.1, '#38BDF8', { o: 1 }),
+      Lt(4.5, 9.4, 0.14, 0.9, '#FDE047'), Lt(10.6, 5.5, 0.14, 0.9, '#FDE047', { altC: '#34D399' }),
+    ],
+    diffs: [
+      da(6.8, 4.3, 4.15, 34, 'w16-envelope', 'Skyship Canopy'), da(9.65, 2.5, 0.55, 24, 'w16-gondola', 'Mast Tower Door'),
+      da(8.45, 4.3, 2.55, 23, 'w16-rudder', 'Skyship Tailfin'), da(9.65, 1.85, 4.15, 22, 'w16-flag', 'Mooring Pennant'),
+      da(2.1, 2.2, 2.5, 24, 'w16-crane', 'Gantry Crate'), da(2.8, 4.6, 0.55, 23, 'w16-foundry', 'Foundry Door'),
+      da(1.72, 4.52, 3.08, 22, 'w16-chimney', 'Foundry Cap'), da(2.6, 8.8, 0.9, 22, 'w16-atelierwin', 'Atelier Window'),
+      da(4.12, 7.5, 1.05, 22, 'w16-clock', 'Atelier Clock'), da(2.66, 7.57, 2.26, 22, 'w16-skylight', 'Roof Skylight'),
+      da(6.2, 9.1, 1.1, 22, 'w16-tank', 'Steam Gauge'), da(9.2, 9.0, 0.55, 26, 'w16-anchor', 'Skiff Sail'),
+      da(2.08, 10.12, 0.65, 22, 'w16-scroll', 'Blueprint Scroll'), da(10.6, 5.5, 0.95, 22, 'w16-eastlamp', 'Drydock Lamp'),
     ],
   }),
 ];
