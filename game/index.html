@@ -11,7 +11,7 @@
     <header class="topbar">
       <div class="brand-group">
         <div class="brand-seal" aria-hidden="true">
-          <svg viewBox="0 0 28 28" width="21" height="21">
+          <svg viewBox="0 0 28 28" width="20" height="20">
             <polygon points="14,2 25,8.5 14,15 3,8.5" fill="#F4C95D" stroke="#181D27" stroke-width="1.3"/>
             <polygon points="3,8.5 14,15 14,26 3,19.5" fill="#E39D4D" stroke="#181D27" stroke-width="1.3"/>
             <polygon points="25,8.5 14,15 14,26 25,19.5" fill="#4C9A8E" stroke="#181D27" stroke-width="1.3"/>
@@ -26,12 +26,11 @@
 
       <div class="hud-center">
         <div class="counter-pill" id="counter-pill">
-          <span class="found-seg">FOUND <strong id="found-count">0</strong></span>
-          <span class="cnt-div">|</span>
-          <span class="left-seg">LEFT <strong id="remain-count">8</strong></span>
+          <span class="found-seg"><strong id="found-count">0</strong>/<strong id="total-count">8</strong> FOUND</span>
+          <span class="left-badge"><strong id="remain-count">8</strong> LEFT</span>
         </div>
 
-        <div id="escalate-pill" class="escalate-pill" title="Finds 11+ score double points!">FIRST 10: +100 · PAST 10: ×2</div>
+        <div id="escalate-pill" class="escalate-pill" title="Finds 11+ score double points!">FIRST 10 · PAST 10 ×2</div>
 
         <div class="stat-pill">
           <span class="stat-label">PTS</span>
@@ -49,9 +48,9 @@
       <div class="controls-group">
         <div class="turntable-pill" title="Rotate Both Twin Dioramas 90° (Q / E)">
           <button id="btn-rot-left" class="tt-btn" type="button" title="Rotate Counter-Clockwise (Q)"><span class="keycap">Q</span>↺</button>
-          <span id="compass-badge" class="compass-badge">VIEW: NE · Q/E</span>
+          <span id="compass-badge" class="compass-badge">VIEW: NE</span>
           <button id="btn-rot-right" class="tt-btn" type="button" title="Rotate Clockwise (E)">↻<span class="keycap">E</span></button>
-          <span id="turnaround-badge" class="turnaround-badge hidden">↻ round back</span>
+          <span id="turnaround-badge" class="turnaround-badge hidden">↻ 0 round back</span>
         </div>
         <button id="btn-dusk" class="hdr-btn dusk-btn" type="button" title="Toggle Day / Lantern Dusk (L)"><span class="keycap">L</span> <span id="dusk-label">Day</span></button>
         <button id="btn-hint" class="hdr-btn hint-btn" type="button" title="Golden Radar Hint (H)"><span class="keycap">H</span> <span id="hint-charges" class="charge-badge">3</span></button>
@@ -65,11 +64,11 @@
 
       <section class="panel-card" id="card-original">
         <div class="panel-head">
-          <span class="panel-tag tag-original">ORIGINAL</span>
+          <span class="panel-tag tag-original">MASTER</span>
           <span id="scene-title-left" class="scene-name">01 · Coastal Windmill Pier</span>
-          <span id="panel-hint-status" class="panel-meta">Sync Crosshair · NE</span>
+          <span id="panel-hint-status" class="panel-meta">Sync · NE</span>
         </div>
-        <div class="canvas-frame"><canvas id="canvas-original" width="1120" height="880"></canvas></div>
+        <div class="canvas-frame"><canvas id="canvas-original" width="960" height="1080"></canvas></div>
       </section>
 
       <div class="twin-divider" aria-hidden="true">
@@ -84,26 +83,32 @@
           <span id="scene-subtitle-right" class="scene-name">Windmill sails, harbor cottages, timber pier &amp; boats</span>
           <span id="accuracy-badge" class="panel-meta acc-badge">100% ACC</span>
         </div>
-        <div class="canvas-frame"><canvas id="canvas-twin" width="1120" height="880"></canvas></div>
+        <div class="canvas-frame"><canvas id="canvas-twin" width="960" height="1080"></canvas></div>
       </section>
+
+      <aside class="marking-sheet" aria-label="Inspector Marking Sheet">
+        <div class="ms-head">
+          <span class="ms-title">MARKING SHEET</span>
+          <span id="ms-progress" class="ms-prog">0 / 8</span>
+        </div>
+        <div id="diff-log" class="ms-list"></div>
+        <div id="ms-foot" class="ms-foot">Click either twin · [Q]/[E] rotate</div>
+      </aside>
     </main>
 
     <footer class="bottom-bar">
       <div class="log-head">
-        <div class="log-top-row">
-          <span class="log-label">LAST FIND</span>
-          <span id="last-cat-badge" class="last-cat-badge">INSPECT</span>
-        </div>
-        <span id="latest-spotted" class="latest-spotted">Spot differences or press [Q]/[E] to rotate</span>
+        <span class="log-label">LAST FIND</span>
+        <span id="last-cat-badge" class="last-cat-badge">INSPECT</span>
+        <span id="latest-spotted" class="latest-spotted">Spot differences or rotate [Q]/[E]</span>
       </div>
-      <div id="diff-log" class="diff-log"></div>
       <div class="bottom-right">
         <div class="mode-pills" id="header-mode-pills">
           <button type="button" class="mode-btn active" data-mode="campaign">Campaign</button>
           <button type="button" class="mode-btn" data-mode="blitz">60s Blitz</button>
           <button type="button" class="mode-btn" data-mode="zen">Zen</button>
         </div>
-        <div class="key-legend"><span><kbd>Space</kbd> Blink</span></div>
+        <div class="key-legend"><span><kbd>Space</kbd> Blink</span><span><kbd>N</kbd>/<kbd>P</kbd> World</span><span><kbd>R</kbd> Reset</span></div>
       </div>
     </footer>
   </div>

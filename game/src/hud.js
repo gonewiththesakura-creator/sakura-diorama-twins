@@ -1,4 +1,4 @@
-import { COMPASS, rotPoint } from './iso-engine.js';
+import { COMPASS, LOGICAL_H, LOGICAL_W, rotPoint } from './iso-engine.js';
 
 export const MODE_META = {
   campaign: { label: 'CAMPAIGN', mult: 1, hints: 3 },
@@ -48,7 +48,9 @@ export function updateHud(els, state) {
   els.sceneSubtitleRight.textContent = world.subtitle;
 
   els.foundCount.textContent = String(found);
+  els.totalCount.textContent = String(total);
   els.remainCount.textContent = String(remain);
+  els.msProgress.textContent = `${found} / ${total}`;
   els.scoreVal.textContent = score.toLocaleString('en-US');
 
   const past10 = found >= 10;
@@ -90,10 +92,10 @@ export function updateHud(els, state) {
   els.btnHint.disabled = hintsLeft <= 0 || remain === 0;
   els.btnHint.classList.toggle('radar-on', hintActive);
   els.btnLoupe.classList.toggle('active', loupeActive);
-  els.panelHintStatus.textContent = `${loupeActive ? '2.5× Loupe' : hintActive ? 'Radar Active' : 'Sync Crosshair'} · ${dir}`;
+  els.panelHintStatus.textContent = `${loupeActive ? '2.5× Loupe' : hintActive ? 'Radar' : 'Sync'} · ${dir}`;
 }
 
-export function renderDiffLog(container, latestEl, catEl, world, findOrder) {
+export function renderDiffLog(container, latestEl, catEl, world, findOrder, rot = 0) {
   container.innerHTML = '';
   const foundSet = new Set(findOrder), total = world.diffs.length;
 
@@ -110,29 +112,24 @@ export function renderDiffLog(container, latestEl, catEl, world, findOrder) {
     }
   }
 
-  const compact = total > 8;
   findOrder.forEach((id, idx) => {
     const d = world.diffs.find((item) => item.id === id);
     if (!d) return;
-    const chip = document.createElement('div');
-    chip.className = 'log-chip found';
-    chip.title = d.label;
-    chip.innerHTML = compact
-      ? `<span class="log-num">${idx + 1}</span><span class="log-tag-text">✓</span>`
-      : `<span class="log-num">${idx + 1}</span><span class="log-tag-text">${d.label}</span>`;
-    container.appendChild(chip);
+    const [cat] = describeDiffClue(d.label);
+    const row = document.createElement('div');
+    row.className = 'ms-row found';
+    row.title = d.label;
+    row.innerHTML = `<span class="ms-num">${idx + 1}</span><div class="ms-body"><span class="ms-cat">${cat}</span><span class="ms-clue">${d.label}</span></div>`;
+    container.appendChild(row);
   });
 
-  const remainCount = total - foundSet.size;
-  for (let i = 0; i < remainCount; i++) {
-    const num = foundSet.size + i + 1;
-    const chip = document.createElement('div');
-    chip.className = 'log-chip unfound';
-    chip.innerHTML = compact
-      ? `<span class="log-num">${num}</span>`
-      : `<span class="log-num">${num}</span><span class="log-tag-text">Unfound</span>`;
-    container.appendChild(chip);
-  }
+  world.diffs.filter((d) => !foundSet.has(d.id)).forEach((u) => {
+    const rp = rotPoint(u.wx, u.wy, rot), isBack = rp.x + rp.y < 9.5;
+    const row = document.createElement('div');
+    row.className = `ms-row unfound${isBack ? ' back' : ''}`;
+    row.innerHTML = `<span class="ms-num ms-q">?</span><div class="ms-body"><span class="ms-cat">${isBack ? 'TURN [Q]/[E]' : 'UNFOUND'}</span><span class="ms-clue">${isBack ? 'still hiding — round the back' : 'still hiding — inspect twin'}</span></div>`;
+    container.appendChild(row);
+  });
 }
 
 export function renderGallery(grid, progressEl, worlds, currentIndex, records, onSelect) {
@@ -163,8 +160,8 @@ export function renderGallery(grid, progressEl, worlds, currentIndex, records, o
 
 export function spawnFloatPopup(layer, canvasEl, lx, ly, text, kind = 'good', pinned = false) {
   const layerRect = layer.getBoundingClientRect(), rect = canvasEl.getBoundingClientRect();
-  const px = rect.left - layerRect.left + (lx / 560) * rect.width;
-  const py = rect.top - layerRect.top + (ly / 440) * rect.height;
+  const px = rect.left - layerRect.left + (lx / LOGICAL_W) * rect.width;
+  const py = rect.top - layerRect.top + (ly / LOGICAL_H) * rect.height;
 
   const el = document.createElement('div');
   el.className = `float-pop ${kind}${pinned ? ' pinned' : ''}`;

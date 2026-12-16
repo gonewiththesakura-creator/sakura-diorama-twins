@@ -1,13 +1,13 @@
 // 2.5D Rotating Sunlit Isometric Diorama Engine, Painter's Sorter & Overlays
-export const LOGICAL_W = 560, LOGICAL_H = 440, BUFFER_SCALE = 2.5, GRID_SIZE = 12, COMPASS = ['NE', 'SE', 'SW', 'NW'];
-const TAU = Math.PI * 2, INK = 'rgba(20,26,38,0.34)';
+export const LOGICAL_W = 480, LOGICAL_H = 540, BUFFER_SCALE = 2.0, GRID_SIZE = 12, COMPASS = ['NE', 'SE', 'SW', 'NW'];
+const TAU = Math.PI * 2;
 
-export function createProjector(ox = 280, oy = 100, scale = 24.3) {
+export function createProjector(ox = 240, oy = 128, scale = 20.8, tilt = 0.69) {
   const cos30 = 0.866;
   return {
     ox, oy, s: scale,
     p(wx, wy, wz = 0) {
-      return { x: ox + (wx - wy) * cos30 * scale, y: oy + (wx + wy) * 0.5 * scale - wz * scale };
+      return { x: ox + (wx - wy) * cos30 * scale, y: oy + (wx + wy) * tilt * scale - wz * scale };
     },
   };
 }
@@ -55,18 +55,16 @@ const SETS = [
 ];
 
 export const makeWorld = (cfg) => {
-  const P = BASE_P;
-  const meta = cfg.s !== undefined ? SETS[cfg.s] : null;
-  const set = cfg.set || (meta ? meta[0] : 'SET I');
-  const setLabel = cfg.setLabel || (meta ? meta[1] : '');
-  const duration = cfg.duration || (meta ? meta[2] : 140);
-  const palette = cfg.palette || (cfg.sky ? { skyTop: cfg.sky[0], skyMid: cfg.sky[1], skyBot: cfg.sky[2], swatch: `linear-gradient(90deg,${cfg.sky[3]},${cfg.sky[4]},${cfg.sky[5]})`, mote: cfg.sky[6] } : {});
-  const plinth = cfg.plinth || (cfg.pl ? { top: cfg.pl[0], earth1: cfg.pl[1], earth2: cfg.pl[2] } : {});
-  const w = { ...cfg, set, setLabel, duration, palette, plinth, P, diffs: cfg.diffs || cfg.buildDiffs(P) };
+  const P = BASE_P, m = SETS[cfg.s || 0];
+  const w = {
+    ...cfg, set: m[0], setLabel: m[1], duration: m[2], P,
+    palette: { skyTop: cfg.sky[0], skyMid: cfg.sky[1], skyBot: cfg.sky[2], swatch: `linear-gradient(90deg,${cfg.sky[3]},${cfg.sky[4]},${cfg.sky[5]})`, mote: cfg.sky[6] },
+    plinth: { top: cfg.pl[0], earth1: cfg.pl[1], earth2: cfg.pl[2] },
+  };
   w.ambient = buildAmbientLife(w);
   return w;
 };
-export const da = (a, b, c, d, e, f, g, h) => typeof a === 'number' ? diffAnchor(BASE_P, a, b, c, d, e, f, g || 'Detail') : diffAnchor(a, b, c, d, e, f, g, h || 'Detail');
+export const da = (wx, wy, wz, r, id, label) => diffAnchor(BASE_P, wx, wy, wz, r, id, label, 'Detail');
 export const wt = (x, y, w, d, depth, shallow, deep, rim) => ({ x, y, w, d, depth, shallow, deep, rim });
 export const pd = (x, y, w, d, c, tex = 'cobble', o = {}) => ({ x, y, w, d, c, tex, ...o });
 export const B = (x, y, dx, dy, dz, c, roof, o = {}) => ({ k: 'bldg', x, y, dx, dy, dz, c, roof, ...o });
@@ -133,8 +131,8 @@ export function drawBackdrop(ctx, palette, dusk, time) {
   ctx.fillStyle = g; ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
 
   if (dusk) {
-    for (let i = 0; i < 24; i++) dot(ctx, ((i * 97 + 23) % 520) + 20, ((i * 53 + 17) % 135) + 14, 0.85 + Math.sin(time * 2.5 + i) * 0.45, 'rgba(255,248,220,0.78)');
-    dot(ctx, 482, 46, 13.5, '#FEF08A'); dot(ctx, 488, 42, 11.5, '#121934');
+    for (let i = 0; i < 24; i++) dot(ctx, ((i * 97 + 23) % (LOGICAL_W - 40)) + 20, ((i * 53 + 17) % 135) + 14, 0.85 + Math.sin(time * 2.5 + i) * 0.45, 'rgba(255,248,220,0.78)');
+    dot(ctx, LOGICAL_W - 44, 42, 13.5, '#FEF08A'); dot(ctx, LOGICAL_W - 38, 38, 11.5, '#121934');
   } else {
     const sg = ctx.createRadialGradient(84, 54, 10, 84, 54, 340);
     sg.addColorStop(0, 'rgba(255,252,235,0.72)'); sg.addColorStop(0.5, 'rgba(255,240,205,0.22)'); sg.addColorStop(1, 'rgba(255,240,205,0)');
@@ -164,7 +162,7 @@ export function drawBackdrop(ctx, palette, dusk, time) {
 export function isoPlinth(ctx, P, colors, dusk) {
   const c = P.p(GRID_SIZE * 0.5, GRID_SIZE * 0.5, -1.78);
   ctx.fillStyle = dusk ? 'rgba(4,6,14,0.46)' : 'rgba(46,34,20,0.24)';
-  ctx.beginPath(); ctx.ellipse(c.x + 8, c.y + 12, GRID_SIZE * P.s * 0.68, GRID_SIZE * P.s * 0.36, 0, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(c.x + 8, c.y + 12, GRID_SIZE * P.s * 0.68, GRID_SIZE * P.s * 0.4, 0, 0, TAU); ctx.fill();
   // Walnut wooden display tray rim + brass corner studs
   isoBox(ctx, P, -0.28, -0.28, -1.34, GRID_SIZE + 0.56, GRID_SIZE + 0.56, 0.36, '#6E462B', dusk, { topOverride: '#845738' });
   for (const [sx, sy] of [[0.02, 0.02], [11.98, 0.02], [11.98, 11.98], [0.02, 11.98]]) {
@@ -201,6 +199,12 @@ export function isoBox(ctx, P, x, y, z, dx, dy, dz, baseHex, dusk = false, opts 
     const step = opts.tex === 'tile' ? 0.7 : 0.85;
     for (let gx = step; gx < dx; gx += step) lineSeg(ctx, P.p(x + gx, y, z + dz), P.p(x + gx, y + dy, z + dz), col, 0.7);
     for (let gy = step; gy < dy; gy += step) lineSeg(ctx, P.p(x, y + gy, z + dz), P.p(x + dx, y + gy, z + dz), col, 0.7);
+    if (opts.tex === 'cobble' && dx >= 3.8 && dy >= 3.8) {
+      const mc = P.p(x + dx * 0.5, y + dy * 0.5, z + dz);
+      ctx.strokeStyle = 'rgba(42,32,22,0.16)'; ctx.lineWidth = 0.8;
+      ctx.beginPath(); ctx.ellipse(mc.x, mc.y, P.s * 1.15, P.s * 0.68, 0, 0, TAU); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(mc.x, mc.y, P.s * 0.62, P.s * 0.36, 0, 0, TAU); ctx.stroke();
+    }
   } else if (opts.tex === 'plank') {
     for (let gy = 0.38; gy < dy; gy += 0.38) lineSeg(ctx, P.p(x, y + gy, z + dz), P.p(x + dx, y + gy, z + dz), 'rgba(40,24,12,0.22)', 0.7);
   }
@@ -237,9 +241,9 @@ export function isoWater(ctx, P, x, y, w, d, depth, time, colors, dusk) {
   ctx.restore();
 }
 
-export function isoRoofGable(ctx, P, x, y, z, dx, dy, ridgeH, axis, roofHex, wallHex, dusk, shingles = 4) {
+export function isoRoofGable(ctx, P, x, y, z, dx, dy, ridgeH, axis, roofHex, wallHex, dusk, shingles = 5) {
   const rf = sunFaces(roofHex, dusk), wf = sunFaces(wallHex, dusk), ov = 0.14;
-  const trimCol = dusk ? 'rgba(30, 38, 60, 0.85)' : 'rgba(62, 42, 26, 0.55)';
+  const trimCol = dusk ? 'rgba(30,38,60,0.85)' : 'rgba(62,42,26,0.62)', ridgeCol = dusk ? '#64748B' : mixHex(roofHex, '#473020', 0.4);
   if (axis === 'x') {
     const midY = y + dy * 0.5;
     const r0 = P.p(x - ov, midY, z + ridgeH), r1 = P.p(x + dx + ov, midY, z + ridgeH);
@@ -247,11 +251,16 @@ export function isoRoofGable(ctx, P, x, y, z, dx, dy, ridgeH, axis, roofHex, wal
     poly(ctx, [r0, r1, P.p(x + dx + ov, y - ov, z), P.p(x - ov, y - ov, z)], rf.right, rf.ink);
     poly(ctx, [P.p(x + dx, y, z), P.p(x + dx, y + dy, z), P.p(x + dx, midY, z + ridgeH)], wf.right, wf.ink);
     poly(ctx, [r0, r1, b1, b0], rf.top, rf.ink, 0.9);
-    lineSeg(ctx, b0, b1, trimCol, 1.8);
+    lineSeg(ctx, b0, b1, trimCol, 2.0); lineSeg(ctx, r0, r1, ridgeCol, 2.2);
     for (let i = 1; i < shingles; i++) {
-      const t = i / shingles;
-      lineSeg(ctx, P.p(x - ov, midY + (dy * 0.5 + ov) * t, z + ridgeH * (1 - t)), P.p(x + dx + ov, midY + (dy * 0.5 + ov) * t, z + ridgeH * (1 - t)), 'rgba(20,26,38,0.18)', 0.65);
+      const t = i / shingles, yRow = midY + (dy * 0.5 + ov) * t, zRow = z + ridgeH * (1 - t);
+      lineSeg(ctx, P.p(x - ov, yRow, zRow), P.p(x + dx + ov, yRow, zRow), 'rgba(20,26,38,0.2)', 0.65);
+      for (let sx = (i % 2) * 0.28 + 0.35; sx < dx; sx += 0.55) {
+        const tPrev = (i - 1) / shingles;
+        lineSeg(ctx, P.p(x + sx, yRow, zRow), P.p(x + sx, midY + (dy * 0.5 + ov) * tPrev, z + ridgeH * (1 - tPrev)), 'rgba(20,26,38,0.14)', 0.55);
+      }
     }
+    if (dx >= 2.5 && dy >= 2.2) isoBox(ctx, P, x + dx * 0.44, midY + dy * 0.12, z + ridgeH * 0.35, 0.55, 0.55, 0.42, wallHex, dusk);
   } else {
     const midX = x + dx * 0.5;
     const r0 = P.p(midX, y - ov, z + ridgeH), r1 = P.p(midX, y + dy + ov, z + ridgeH);
@@ -259,11 +268,12 @@ export function isoRoofGable(ctx, P, x, y, z, dx, dy, ridgeH, axis, roofHex, wal
     poly(ctx, [r0, r1, P.p(x - ov, y + dy + ov, z), P.p(x - ov, y - ov, z)], rf.top, rf.ink);
     poly(ctx, [P.p(x, y + dy, z), P.p(x + dx, y + dy, z), P.p(midX, y + dy, z + ridgeH)], wf.left, wf.ink);
     poly(ctx, [r0, r1, b1, b0], rf.right, rf.ink, 0.9);
-    lineSeg(ctx, b0, b1, trimCol, 1.8);
+    lineSeg(ctx, b0, b1, trimCol, 2.0); lineSeg(ctx, r0, r1, ridgeCol, 2.2);
     for (let i = 1; i < shingles; i++) {
-      const t = i / shingles;
-      lineSeg(ctx, P.p(midX + (dx * 0.5 + ov) * t, y - ov, z + ridgeH * (1 - t)), P.p(midX + (dx * 0.5 + ov) * t, y + dy + ov, z + ridgeH * (1 - t)), 'rgba(20,26,38,0.18)', 0.65);
+      const t = i / shingles, xRow = midX + (dx * 0.5 + ov) * t, zRow = z + ridgeH * (1 - t);
+      lineSeg(ctx, P.p(xRow, y - ov, zRow), P.p(xRow, y + dy + ov, zRow), 'rgba(20,26,38,0.2)', 0.65);
     }
+    if (dy >= 2.5 && dx >= 2.2) isoBox(ctx, P, midX + dx * 0.12, y + dy * 0.44, z + ridgeH * 0.35, 0.55, 0.55, 0.42, wallHex, dusk);
   }
 }
 
@@ -310,7 +320,7 @@ export function isoDome(ctx, P, cx, cy, z, r, h, domeHex, dusk, ribs = 6, capHex
   const g = ctx.createLinearGradient(center.x - rx, center.y - h * P.s, center.x + rx, center.y);
   g.addColorStop(0, f.top); g.addColorStop(0.55, f.left); g.addColorStop(1, f.right);
   ctx.fillStyle = g; ctx.strokeStyle = f.ink; ctx.lineWidth = 0.95;
-  ctx.beginPath(); ctx.ellipse(center.x, center.y, rx, r * P.s * 0.52, 0, 0, Math.PI, false);
+  ctx.beginPath(); ctx.ellipse(center.x, center.y, rx, r * P.s * 0.56, 0, 0, Math.PI, false);
   ctx.arc(center.x, center.y, rx, 0, Math.PI, true); ctx.closePath(); ctx.fill(); ctx.stroke();
   ctx.strokeStyle = 'rgba(255,253,244,0.34)'; ctx.lineWidth = 0.8;
   for (let i = 1; i < ribs; i++) {
@@ -327,11 +337,17 @@ function drawWallFeature(ctx, P, cx, cy, z, w, h, face, fill, stroke, dusk, opts
     : [P.p(cx, cy - hw, z + h), P.p(cx, cy + hw, z + h), P.p(cx, cy + hw, z), P.p(cx, cy - hw, z)];
   poly(ctx, pts, dusk && opts.lit ? '#FDE68A' : fill, stroke, 1.4);
   if (opts.lit) {
-    // Stone window sill beneath recessed frame + crossbars
     const s0 = isL ? P.p(cx - hw - 0.06, cy, z - 0.04) : P.p(cx, cy - hw - 0.06, z - 0.04);
     const s1 = isL ? P.p(cx + hw + 0.06, cy, z - 0.04) : P.p(cx, cy + hw + 0.06, z - 0.04);
     lineSeg(ctx, s0, s1, '#D6CBB3', 2.2);
     lineSeg(ctx, { x: (pts[0].x + pts[1].x) * 0.5, y: (pts[0].y + pts[1].y) * 0.5 }, { x: (pts[2].x + pts[3].x) * 0.5, y: (pts[2].y + pts[3].y) * 0.5 }, stroke, 0.85);
+    lineSeg(ctx, { x: (pts[0].x + pts[3].x) * 0.5, y: (pts[0].y + pts[3].y) * 0.5 }, { x: (pts[1].x + pts[2].x) * 0.5, y: (pts[1].y + pts[2].y) * 0.5 }, stroke, 0.85);
+  } else {
+    // Arched transom header, stone doorstep & brass doorknob
+    const archTop = P.p(cx, cy, z + h + 0.14), knob = P.p(isL ? cx + hw * 0.5 : cx, isL ? cy : cy + hw * 0.5, z + h * 0.45);
+    poly(ctx, [pts[0], archTop, pts[1]], '#64748B', stroke, 0.9);
+    isoBox(ctx, P, isL ? cx - hw - 0.04 : cx - 0.04, isL ? cy - 0.04 : cy - hw - 0.04, z, isL ? w + 0.08 : 0.2, isL ? 0.2 : w + 0.08, 0.1, '#CBD5E1', dusk);
+    dot(ctx, knob.x, knob.y, 1.4, '#FBBF24');
   }
   if (dusk && opts.lit) {
     const mid = P.p(cx, cy, z + h * 0.5), rg = ctx.createRadialGradient(mid.x, mid.y, 1, mid.x, mid.y, 14);
@@ -371,7 +387,7 @@ function drawAwningFeature(ctx, P, cx, cy, z, w, d, h, face, colA, colB) {
 
 function drawClockFeature(ctx, P, cx, cy, z, r, face, hDeg, mDeg, rim) {
   const c = P.p(cx, cy, z), rx = r * P.s * 0.78, ry = r * P.s;
-  ctx.save(); ctx.translate(c.x, c.y); ctx.transform(1, face === 'left' ? 0.36 : -0.36, 0, 1, 0, 0);
+  ctx.save(); ctx.translate(c.x, c.y); ctx.transform(1, face === 'left' ? 0.4 : -0.4, 0, 1, 0, 0);
   ctx.fillStyle = '#FFFDF7'; ctx.strokeStyle = rim || '#D97706'; ctx.lineWidth = 2.2;
   ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   const hr = (hDeg - 90) * (Math.PI / 180), mr = (mDeg - 90) * (Math.PI / 180);
@@ -412,14 +428,21 @@ function topoSortIso(items) {
 }
 
 function drawTreeObj(ctx, P, cx, cy, z, th, r, leafHex, dusk, blossomHex = null) {
-  const sh = P.p(cx + 0.2, cy + 0.2, z + 0.02);
-  ctx.fillStyle = 'rgba(20, 26, 44, 0.16)'; ctx.beginPath(); ctx.ellipse(sh.x, sh.y, r * P.s * 0.85, r * P.s * 0.42, 0, 0, Math.PI * 2); ctx.fill();
+  const sh = P.p(cx + 0.22, cy + 0.22, z + 0.02);
+  ctx.fillStyle = 'rgba(20,26,44,0.18)'; ctx.beginPath(); ctx.ellipse(sh.x, sh.y, r * P.s * 0.92, r * P.s * 0.48, 0, 0, TAU); ctx.fill();
   isoBox(ctx, P, cx - 0.12, cy - 0.12, z, 0.24, 0.24, th, '#7A5236', dusk);
   const bl = dusk ? mixHex(leafHex, '#182442', 0.34) : leafHex;
-  for (let i = 0; i < 4; i++) {
-    const pt = P.p(cx + [0.2, -0.24, 0.1, 0][i], cy + [0.2, 0.16, -0.22, 0][i], z + th + r * [0.45, 0.52, 0.56, 0.82][i]);
-    const col = [mixHex(bl, '#1C2540', 0.22), bl, mixHex(bl, '#FFFBEB', 0.08), mixHex(bl, '#FFFBEB', 0.18)][i];
-    dot(ctx, pt.x, pt.y, r * [0.72, 0.74, 0.72, 0.82][i] * P.s, col, 'rgba(20,26,40,0.22)', 0.75);
+  const lobes = [
+    [0.24, 0.22, 0.42, 0.64, mixHex(bl, '#1C2540', 0.24)],
+    [-0.25, 0.18, 0.48, 0.66, mixHex(bl, '#1C2540', 0.12)],
+    [0.14, -0.24, 0.52, 0.64, bl],
+    [-0.14, -0.18, 0.68, 0.66, mixHex(bl, '#FFFBEB', 0.08)],
+    [0.12, 0.04, 0.74, 0.68, mixHex(bl, '#FFFBEB', 0.15)],
+    [0, 0, 0.94, 0.68, mixHex(bl, '#FFFBEB', 0.22)],
+  ];
+  for (const [lx, ly, lh, lr, col] of lobes) {
+    const pt = P.p(cx + lx * r * 1.2, cy + ly * r * 1.2, z + th + r * lh);
+    dot(ctx, pt.x, pt.y, r * lr * P.s, col, 'rgba(20,26,40,0.22)', 0.7);
   }
   if (blossomHex) {
     for (const [bx, by, bz] of [[-0.18, -0.14, 0.22], [0.22, 0.08, 0.14], [-0.04, 0.22, 0.08], [0.05, -0.18, 0.34]]) {
@@ -540,7 +563,7 @@ function buildAmbientLife(w) {
   }
   for (let t = 0; t < 50 && props.filter((p) => p.k === 'bench').length < 2; t++) {
     const x = 0.7 + rnd() * 10.6, y = 0.7 + rnd() * 10.6, pd = padAt(x, y), z = pd ? (pd.z || 0) + (pd.h || 0.12) : 0;
-    if (pd && canPlace(x, y, z + 0.2)) props.push({ k: 'bench', x, y, z, ax: t % 2 === 0 ? 'x' : 'y' });
+    if (canPlace(x, y, z + 0.2)) props.push({ k: 'bench', x, y, z, ax: t % 2 === 0 ? 'x' : 'y' });
   }
   for (let t = 0; t < 50 && props.filter((p) => p.k === 'hedge').length < 3; t++) {
     const x = 0.6 + rnd() * 10.8, y = 0.6 + rnd() * 10.8, pd = padAt(x, y), z = pd ? (pd.z || 0) + (pd.h || 0.12) : 0;
@@ -556,6 +579,12 @@ function buildAmbientLife(w) {
   for (const it of w.items) {
     if (!it.only && !it.o && it.k === 'box' && it.dx <= 0.65 && it.dy <= 0.65 && it.dz >= 0.6 && clearDiffs(it.x + it.dx * 0.5, it.y + it.dy * 0.5, (it.z || 0) + it.dz + 0.4, 8)) {
       props.push({ k: 'smoke', x: it.x + it.dx * 0.5, y: it.y + it.dy * 0.5, z: (it.z || 0) + it.dz + 0.1 });
+    }
+  }
+  for (let t = 0; t < 55 && props.filter((p) => p.k === 'stall').length < 1; t++) {
+    const x = 1.2 + rnd() * 9.2, y = 1.2 + rnd() * 9.2, pd = padAt(x, y), z = pd ? (pd.z || 0) + (pd.h || 0.12) : 0;
+    if (canPlace(x, y, z + 0.45) && canPlace(x + 0.55, y + 0.35, z + 0.45) && clearDiffs(x, y, z + 0.45, 12)) {
+      props.push({ k: 'stall', x, y, z, col: COATS[t % COATS.length] });
     }
   }
   for (let t = 0; t < 40 && props.filter((p) => p.k === 'bunting').length < 1; t++) {
@@ -605,6 +634,18 @@ function drawHedgeObj(ctx, P, x, y, z, flCol, dusk) {
   dot(ctx, pt.x - 2, pt.y - 2, 1.5, flCol); dot(ctx, pt.x + 2.5, pt.y - 1, 1.5, flCol);
 }
 
+function drawStallObj(ctx, P, x, y, z, col, dusk) {
+  isoBox(ctx, P, x - 0.34, y - 0.24, z, 0.32, 0.24, 0.24, '#C28246', dusk);
+  isoBox(ctx, P, x + 0.04, y - 0.2, z, 0.26, 0.24, 0.2, '#D97706', dusk);
+  for (const [px, py] of [[-0.4, -0.32], [0.4, -0.32], [0.4, 0.32], [-0.4, 0.32]]) {
+    lineSeg(ctx, P.p(x + px, y + py, z), P.p(x + px, y + py, z + 0.72), '#5C3A21', 1.3);
+  }
+  for (let i = 0; i < 4; i++) {
+    const x0 = x - 0.44 + i * 0.22, x1 = x0 + 0.22;
+    poly(ctx, [P.p(x0, y - 0.36, z + 0.76), P.p(x1, y - 0.36, z + 0.76), P.p(x1, y + 0.36, z + 0.66), P.p(x0, y + 0.36, z + 0.66)], i % 2 === 0 ? col : '#FFFDF5', 'rgba(38,28,22,0.35)', 0.6);
+  }
+}
+
 function drawDuckObj(ctx, P, x, y, z, dusk, time) {
   const bob = Math.sin(time * 2.5 + x * 2) * 0.025, p = P.p(x, y, z + bob);
   ctx.strokeStyle = dusk ? 'rgba(253,224,71,0.32)' : 'rgba(255,255,255,0.55)'; ctx.lineWidth = 0.9;
@@ -644,15 +685,21 @@ export function renderDioramaScene(ctx, world, side, rot, dusk, time, P) {
           const sh = it.dz * 0.22;
           poly(ctx, [P.p(rb.x + sh, rb.y + sh, z0 + 0.01), P.p(rb.x + rb.dx + sh, rb.y + sh, z0 + 0.01), P.p(rb.x + rb.dx + sh, rb.y + rb.dy + sh, z0 + 0.01), P.p(rb.x + sh, rb.y + rb.dy + sh, z0 + 0.01)], 'rgba(20, 26, 44, 0.16)');
         }
-        isoBox(ctx, P, rb.x, rb.y, z0, rb.dx, rb.dy, it.dz, wallCol, dusk, { courses: it.cs || it.courses || 3 });
-        if (rt === 'pyr' || rt === 'p') isoRoofPyramid(ctx, P, rb.x, rb.y, z0 + it.dz, rb.dx, rb.dy, rH, roofCol, dusk, pick(it.finial, twin, it.af !== undefined ? it.af : it.altFinial));
-        else if (rt !== 'flat' && rt !== 'f') isoRoofGable(ctx, P, rb.x, rb.y, z0 + it.dz, rb.dx, rb.dy, rH, rotAxis(it.ax || it.axis || 'x', rot), roofCol, wallCol, dusk, 4);
-        for (const feat of it.f || it.feats || []) {
+        isoBox(ctx, P, rb.x, rb.y, z0, rb.dx, rb.dy, it.dz, wallCol, dusk, { courses: it.cs || 3 });
+        if (it.dz >= 1.2 && rt !== 'f' && rt !== 'flat') {
+          const zt = z0 + it.dz - 0.04, bm = dusk ? '#2F2018' : '#6D4428';
+          lineSeg(ctx, P.p(rb.x, rb.y + rb.dy, zt), P.p(rb.x + rb.dx, rb.y + rb.dy, zt), bm, 1.5);
+          lineSeg(ctx, P.p(rb.x + rb.dx, rb.y, zt), P.p(rb.x + rb.dx, rb.y + rb.dy, zt), bm, 1.5);
+          lineSeg(ctx, P.p(rb.x + rb.dx, rb.y + rb.dy, z0), P.p(rb.x + rb.dx, rb.y + rb.dy, zt), bm, 1.4);
+        }
+        if (rt === 'pyr' || rt === 'p') isoRoofPyramid(ctx, P, rb.x, rb.y, z0 + it.dz, rb.dx, rb.dy, rH, roofCol, dusk, pick(it.finial, twin, it.af));
+        else if (rt !== 'flat' && rt !== 'f') isoRoofGable(ctx, P, rb.x, rb.y, z0 + it.dz, rb.dx, rb.dy, rH, rotAxis(it.ax || 'x', rot), roofCol, wallCol, dusk, 4);
+        for (const feat of it.f || []) {
           if (!shouldShow(feat, twin)) continue;
           const fFace = rotFace(feat.f, rot);
           if (!fFace) continue;
           const rp = rotPoint(feat.x, feat.y, rot);
-          if (feat.t === 'win') drawWallFeature(ctx, P, rp.x, rp.y, z0 + feat.z, feat.w || 0.72, feat.h || 0.68, fFace, pick(feat.gl || feat.glass || '#BAE6FD', twin, feat.ag ?? feat.altGlass), '#5C3A21', dusk, { lit: true, shutter: pick(feat.sh || feat.shutter, twin, feat.as ?? feat.altShutter), flowerBox: (feat.fl || feat.flower) ? ((feat.fo || feat.flowerOnly === 'orig') ? !twin : true) : false, flowerColor: feat.fc || feat.flowerCol });
+          if (feat.t === 'win') drawWallFeature(ctx, P, rp.x, rp.y, z0 + feat.z, feat.w || 0.72, feat.h || 0.68, fFace, pick(feat.gl || '#BAE6FD', twin, feat.ag), '#5C3A21', dusk, { lit: true, shutter: pick(feat.sh, twin, feat.as), flowerBox: feat.fl ? (feat.fo ? !twin : true) : false, flowerColor: feat.fc });
           else if (feat.t === 'door') drawWallFeature(ctx, P, rp.x, rp.y, z0 + (feat.z || 0), feat.w || 0.68, feat.h || 0.96, fFace, pick(feat.c || '#7C2D12', twin, feat.altC), 'rgba(20,26,38,0.55)', dusk);
           else if (feat.t === 'awn') drawAwningFeature(ctx, P, rp.x, rp.y, z0 + feat.z, feat.w || 1.5, feat.d || 0.56, feat.h || 0.38, fFace, pick(feat.a, twin, feat.altA), feat.b || '#FFFDF5');
           else if (feat.t === 'clock') drawClockFeature(ctx, P, rp.x, rp.y, z0 + feat.z, feat.r || 0.42, fFace, twin && feat.altH !== undefined ? feat.altH : feat.hDeg, twin && feat.altM !== undefined ? feat.altM : feat.mDeg, feat.rim);
@@ -709,6 +756,7 @@ export function renderDioramaScene(ctx, world, side, rot, dusk, time, P) {
       pushVol(rp.x - dx, rp.y - dy, ap.z, rp.x + dx, rp.y + dy, ap.z + 0.35, () => drawBenchObj(ctx, P, rp.x, rp.y, ap.z, ax, dusk));
     } else if (ap.k === 'hedge') pushVol(rp.x - 0.2, rp.y - 0.2, ap.z, rp.x + 0.2, rp.y + 0.2, ap.z + 0.35, () => drawHedgeObj(ctx, P, rp.x, rp.y, ap.z, ap.fl, dusk));
     else if (ap.k === 'duck') pushVol(rp.x - 0.15, rp.y - 0.15, ap.z, rp.x + 0.15, rp.y + 0.15, ap.z + 0.2, () => drawDuckObj(ctx, P, rp.x, rp.y, ap.z, dusk, time));
+    else if (ap.k === 'stall') pushVol(rp.x - 0.45, rp.y - 0.4, ap.z, rp.x + 0.45, rp.y + 0.4, ap.z + 0.85, () => drawStallObj(ctx, P, rp.x, rp.y, ap.z, ap.col, dusk));
     else if (ap.k === 'smoke') pushVol(rp.x - 0.1, rp.y - 0.1, ap.z, rp.x + 0.1, rp.y + 0.1, ap.z + 0.8, () => {
       for (let i = 0; i < 3; i++) {
         const t = (time * 0.45 + i * 0.33) % 1, sp = P.p(rp.x + Math.sin(t * 4) * 0.1, rp.y, ap.z + t * 0.75);

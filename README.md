@@ -8,7 +8,7 @@ An original rotating 2.5D sunlit miniature spot-the-difference game built for [m
 
 ## Overview
 
-Inspect twin **ORIGINAL** and **TWIN** 2.5D isometric architectural dioramas side by side on a sunlit drafting-mat workshop tabletop across **24 rotating miniature worlds**, **264 verified differences**, **6 themed sets**, **72 mastery stars**, and **3 play modes** (`Campaign`, `60s Blitz`, and `Zen`). Living miniature villagers, benches, flowering hedges, canal ducks, festive bunting, and chimney smoke bring every walnut-tray diorama to life identically across both twins.
+Inspect twin **MASTER** and **TWIN** 2.5D isometric architectural dioramas side by side with a live right-side **Inspector Marking Sheet** on a sunlit drafting-mat workshop tabletop across **24 rotating miniature worlds**, **264 verified differences**, **6 themed sets**, **72 mastery stars**, and **3 play modes** (`Campaign`, `60s Blitz`, and `Zen`). Shingled roof courses, dormers, half-timber facades, 4-pane shuttered windows, arched doors, cobblestone plazas, market stalls, villagers, benches, flowering hedges, canal ducks, festive bunting, and chimney smoke bring every walnut-tray diorama to life identically across both twins.
 
 ### Worlds & Sets (24 Worlds · 264 Differences · 72 Stars)
 - **Set I — Sunlit Harbors (4 × 8 = 32)**: *Coastal Windmill Pier*, *Kyoto Canal Bridge*, *Alpine Viaduct Station*, *Mediterranean Harbor Market*

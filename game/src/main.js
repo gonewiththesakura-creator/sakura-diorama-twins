@@ -38,7 +38,7 @@ const bufCtxOrig = bufOrig.getContext('2d'), bufCtxTwin = bufTwin.getContext('2d
 
 const els = {
   worldBadge: $('world-badge'), sceneTitleLeft: $('scene-title-left'), sceneSubtitleRight: $('scene-subtitle-right'),
-  panelHintStatus: $('panel-hint-status'), foundCount: $('found-count'), remainCount: $('remain-count'),
+  panelHintStatus: $('panel-hint-status'), foundCount: $('found-count'), totalCount: $('total-count'), remainCount: $('remain-count'), msProgress: $('ms-progress'),
   escalatePill: $('escalate-pill'), scoreVal: $('score-val'), streakPill: $('streak-pill'), accuracyBadge: $('accuracy-badge'),
   timerVal: $('timer-val'), timerBar: $('timer-bar'), timerPill: $('timer-pill'), stageWrap: $('stage-wrap'),
   floatingLayer: $('floating-layer'), compassBadge: $('compass-badge'), turnaroundBadge: $('turnaround-badge'),
@@ -116,7 +116,7 @@ function loadWorld(idx) {
   els.galleryModal.classList.add('hidden');
 
   syncModePills(state.mode);
-  renderDiffLog(els.diffLog, els.latestSpotted, els.lastCatBadge, state.world, state.findOrder);
+  renderDiffLog(els.diffLog, els.latestSpotted, els.lastCatBadge, state.world, state.findOrder, state.rot);
   refreshHud();
 }
 
@@ -139,6 +139,7 @@ function recordProgress(won) {
 function rotateTurntable(delta) {
   state.rot = (state.rot + delta + 4) % 4;
   audio.playLoupe(true);
+  renderDiffLog(els.diffLog, els.latestSpotted, els.lastCatBadge, state.world, state.findOrder, state.rot);
   refreshHud();
 }
 
@@ -221,7 +222,7 @@ function handleCanvasClick(side, lx, ly, nowSec) {
     const msg = state.streak >= 2 ? `+${gained} · STREAK ×${state.streak}!` : `+${gained} · ${best.label}`;
     spawnFloatPopup(els.floatingLayer, targetCanvas, bestPt.x, bestPt.y - 16, msg, 'good');
 
-    renderDiffLog(els.diffLog, els.latestSpotted, els.lastCatBadge, state.world, state.findOrder);
+    renderDiffLog(els.diffLog, els.latestSpotted, els.lastCatBadge, state.world, state.findOrder, state.rot);
 
     if (state.foundIds.size === state.world.diffs.length) {
       if (state.mode !== 'zen') state.score += Math.round(state.timeLeft * 10 * mult);
@@ -342,8 +343,8 @@ function applyQueryShot() {
     });
     state.score = 1950; state.streak = 5; state.hits = 6; state.clicks = 6; state.timeLeft = 108; state.frozenTime = 2.2;
     const pt = projectDiff(state.world.P, state.world.diffs[8], 0);
-    state.pointer = { x: 416, y: 248, inside: true, side: 'twin' };
-    renderDiffLog(els.diffLog, els.latestSpotted, els.lastCatBadge, state.world, state.findOrder);
+    state.pointer = { x: 340, y: 280, inside: true, side: 'twin' };
+    renderDiffLog(els.diffLog, els.latestSpotted, els.lastCatBadge, state.world, state.findOrder, state.rot);
     refreshHud();
     requestAnimationFrame(() => spawnFloatPopup(els.floatingLayer, canvasTwin, pt.x, pt.y - 22, '+400 · STREAK ×5!', 'good', true));
   } else if (shot === 'canal-hunt') {
@@ -354,8 +355,8 @@ function applyQueryShot() {
     });
     state.score = 1650; state.streak = 5; state.hits = 5; state.clicks = 5; state.timeLeft = 94; state.frozenTime = 2.8;
     const pt = projectDiff(state.world.P, state.world.diffs[8], 0);
-    state.pointer = { x: 412, y: 268, inside: true, side: 'twin' };
-    renderDiffLog(els.diffLog, els.latestSpotted, els.lastCatBadge, state.world, state.findOrder);
+    state.pointer = { x: 340, y: 295, inside: true, side: 'twin' };
+    renderDiffLog(els.diffLog, els.latestSpotted, els.lastCatBadge, state.world, state.findOrder, state.rot);
     refreshHud();
     requestAnimationFrame(() => spawnFloatPopup(els.floatingLayer, canvasTwin, pt.x, pt.y - 24, '+400 · STREAK ×5!', 'good', true));
   } else if (shot === 'loupe-turntable') {
@@ -374,7 +375,7 @@ function applyQueryShot() {
     }
     state.loupeActive = true;
     if (hintDiff) { state.hintId = hintDiff.id; state.hintUntil = 99; }
-    renderDiffLog(els.diffLog, els.latestSpotted, els.lastCatBadge, state.world, state.findOrder);
+    renderDiffLog(els.diffLog, els.latestSpotted, els.lastCatBadge, state.world, state.findOrder, state.rot);
     refreshHud();
   } else if (shot === 'after-ten-urgent') {
     loadWorld(23); // 24 · Skyship Drydock Atelier in Lantern Dusk (11 FOUND | 3 LEFT · PAST 10 ×2 ACTIVE!)
@@ -385,8 +386,8 @@ function applyQueryShot() {
       state.findOrder.push(id);
     });
     state.score = 4150; state.streak = 6; state.hits = 11; state.clicks = 12; state.hintsLeft = 1; state.timeLeft = 18; state.frozenTime = 2.0;
-    state.pointer = { x: 432, y: 245, inside: true, side: 'original' };
-    renderDiffLog(els.diffLog, els.latestSpotted, els.lastCatBadge, state.world, state.findOrder);
+    state.pointer = { x: 360, y: 265, inside: true, side: 'original' };
+    renderDiffLog(els.diffLog, els.latestSpotted, els.lastCatBadge, state.world, state.findOrder, state.rot);
     refreshHud();
   } else {
     loadWorld(0);
@@ -437,7 +438,7 @@ window.__DIORAMA_API__ = {
   getRotatedDiffs: (wi, rot = 0) => WORLDS[wi].diffs.map((d) => ({ ...d, ...projectDiff(WORLDS[wi].P, d, rot) })),
   loadWorld: (idx) => loadWorld(idx),
   setMode: (m) => setMode(m),
-  setRot: (r) => { state.rot = ((r % 4) + 4) % 4; refreshHud(); },
+  setRot: (r) => { state.rot = ((r % 4) + 4) % 4; renderDiffLog(els.diffLog, els.latestSpotted, els.lastCatBadge, state.world, state.findOrder, state.rot); refreshHud(); },
   setDusk: (val) => { state.dusk = Boolean(val); refreshHud(); },
   freezeAt: (t) => { state.frozenTime = t; },
   getState: () => ({

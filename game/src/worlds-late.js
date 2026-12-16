@@ -40,7 +40,7 @@ export const LATE_WORLDS = [
       B(7.7,1.1,2.9,2.3,1.9,'#EFE0C4','#B45309',{z:.12,rh:.82,ax:'y',f:[Wn('S',9.15,3.4,.85,{sh:'#0F766E',as:'#C2410C'}),Ck('E',10.62,2.25,1.1,.34,300,120,30,210)]}),
       B(.9,5.8,2.6,2.4,1.8,'#F3E5CA','#475569',{z:.12,rh:.85,ax:'x',f:[Wn('S',2.2,8.2,.75,{fl:1,fo:1,fc:'#F43F5E'}),Dr('E',3.5,7,'#78350F',{altC:'#0F766E'})]}),
       B(1,9,2.2,1.8,1.4,'#E9DCC3','#0F766E',{z:.12,rh:.65,ax:'y',f:[Aw('S',2.1,10.8,.85,1.5,'#F59E0B',{altA:'#9F1239'})]}),
-      Lt(4.5,4.5,.12,1,'#FDE047',{altC:'#34D399'}),Lt(11,5.4,.12,1,'#FB7185'),
+      Lt(3.5,4.7,.12,1,'#FDE047',{altC:'#34D399'}),Lt(11,5.4,.12,1,'#FB7185'),
       Bx(6.4,6.8,.68,.68,.27,.52,'#A16207'),Bx(6.5,6.9,.48,.48,.79,.38,'#F59E0B',{o:1}),C(10.1,6.75,.16,.45,'#475569',{z:.27,top:'#FBBF24'}),
       Bt(7.5,9.7,-.24,1.8,'x','#9A3412',{sail:'#FFFBEB',al:'#F59E0B'}),Bt(10.1,9.5,-.24,1.5,'y','#1E293B',{cabin:'#EF4444',ac:null}),
       T(5.3,10.7,.66,'#3F8F47',{z:.12,blossom:'#FDE047',ab:null}),
@@ -48,7 +48,7 @@ export const LATE_WORLDS = [
     diffs:[
       da(2,2,3.85,30,'w14-towerroof','Lighthouse Roof'),da(5.3,10.7,1.25,24,'w14-finial','Wharf Blossoms'),
       da(5.5,3.6,1.1,25,'w14-stall1','Market Awning'),da(9.15,3.4,1.05,22,'w14-shutter','Tavern Shutters'),
-      da(10.62,2.25,1.2,22,'w14-clock','Wharf Clock'),da(4.5,4.5,1.05,22,'w14-lamp1','West Wharf Lamp'),
+      da(10.62,2.25,1.2,22,'w14-clock','Wharf Clock'),da(3.5,4.7,1.05,22,'w14-lamp1','West Wharf Lamp'),
       da(3.5,7,.5,24,'w14-guildroof','Warehouse Door'),da(2.2,8.2,.85,22,'w14-flower','Window Flowers'),
       da(2.1,11,.9,24,'w14-shedawn','Shed Awning'),da(6.74,7.14,.9,22,'w14-crate','Pier Crate'),
       da(7.5,9.7,.45,26,'w14-sail','Sampan Sail'),da(10.1,9.5,.15,24,'w14-cabin','Sampan Cabin'),
@@ -194,7 +194,7 @@ export const LATE_WORLDS = [
       B(8.4,6.4,2.5,2.3,1.7,'#F3E9D4','#B45309',{z:.1,rh:.75,ax:'y',f:[Wn('S',9.65,8.7,.75,{sh:'#1E3A8A',as:'#DC2626'})]}),
       Bx(4.1,6.9,4.2,1.3,.28,.32,'#B91C1C'),Lt(6.2,7.05,.6,.68,'#FDE047',{altC:'#34D399'}),
       Bt(6.2,9.9,-.22,1.75,'x','#78350F',{cabin:'#FDE68A',ac:null}),Lt(3.8,4.7,.1,.95,'#FB7185',{altC:'#FDE047'}),Lt(8.3,4.7,.1,.95,'#FDE047'),
-      T(1.8,10.2,.74,'#3F8F47',{z:.1,blossom:'#F472B6',ab:null}),Fg(9.5,2.3,3.05,.8,'#EF4444',{o:1}),U(9.7,10.1,.1,.76,'#1E3A8A',{altA:'#DC2626'}),
+      T(1.8,10.2,.74,'#3F8F47',{z:.1,blossom:'#F472B6',ab:null}),Fg(9.5,2.3,3.05,.8,'#EF4444',{o:1}),U(8.8,10.6,.1,.76,'#1E3A8A',{altA:'#DC2626'}),
     ],
     diffs:[
       da(5.9,2.4,4.15,22,'w20-finial','Citadel Spire'),da(4.7,3.8,1.8,22,'w20-shutter','Keep Shutters'),
@@ -202,7 +202,7 @@ export const LATE_WORLDS = [
       da(9.5,2.3,3.45,22,'w20-flag','East Pennant'),da(3.4,7.55,.5,24,'w20-door','Guardhouse Door'),
       da(9.65,8.7,1.05,22,'w20-southshut','South Shutters'),da(6.2,7.05,1.25,22,'w20-bridgelamp','Bridge Lantern'),
       da(6.2,9.9,.12,25,'w20-boat','Canal Skiff'),da(3.8,4.7,.95,22,'w20-westlamp','West Plaza Lamp'),
-      da(1.8,10.2,1.35,24,'w20-tree','Sakura Blossoms'),da(9.7,10.1,.85,24,'w20-umb','Courtyard Parasol'),
+      da(1.8,10.2,1.35,24,'w20-tree','Sakura Blossoms'),da(8.8,10.6,.85,24,'w20-umb','Courtyard Parasol'),
     ],
   }),
   makeWorld({
@@ -244,17 +244,17 @@ export const LATE_WORLDS = [
       B(1,.9,2.4,2.2,1.75,'#F2E5CD','#334155',{z:.12,rh:.75,ax:'x',f:[Wn('S',2.2,3.1,.75,{gl:'#FEF3C7',ag:'#0F766E'})]}),
       B(8.4,.9,2.4,2.2,1.75,'#F2E5CD','#B45309',{z:.12,rh:.75,ax:'y',f:[Aw('S',9.6,3.1,.9,1.6,'#DC2626',{altA:'#0284C7'}),Dr('E',10.8,2,'#7C2D12',{altC:'#F59E0B'})]}),
       Bx(5.3,3.8,1.4,2,.25,.28,'#DC2626'),Bx(1.8,6.7,2.3,1.3,.25,.28,'#DC2626'),
-      Lt(5.45,4.8,.53,.58,'#FDE047',{altC:'#34D399'}),Lt(2.9,6.85,.53,.58,'#FDE047',{altC:'#38BDF8'}),
+      Lt(5.35,3.85,.53,.58,'#FDE047',{altC:'#34D399'}),Lt(2.9,6.85,.53,.58,'#FDE047',{altC:'#38BDF8'}),
       T(4.5,1.8,.8,'#F472B6',{z:.12,blossom:'#FFF1F2',ab:null}),T(7.3,1.8,.75,'#65A30D',{z:.12,altC:'#0D9488'}),
       Bt(2.6,9.6,-.22,1.8,'x','#854D0E',{cabin:'#FDE68A',ac:null}),Bt(9.6,9.4,-.22,1.7,'y','#78350F',{sail:'#FFFBEB',al:'#EC4899'}),
-      U(9.6,5.4,.18,.76,'#DC2626',{altA:'#2563EB'}),Bx(.7,3.6,.48,.48,.12,.55,'#CBD5E1',{o:1}),
-      B(.64,3.54,.6,.6,.04,'#475569','#475569',{z:.67,rt:'p',rh:.26,o:1}),Fg(7.6,3.6,.12,.9,'#EC4899',{o:1}),
+      U(9.6,5.4,.18,.76,'#DC2626',{altA:'#2563EB'}),Bx(.42,3.68,.48,.48,.12,.55,'#CBD5E1',{o:1}),
+      B(.36,3.62,.6,.6,.04,'#475569','#475569',{z:.67,rt:'p',rh:.26,o:1}),Fg(7.6,3.6,.12,.9,'#EC4899',{o:1}),
     ],
     diffs:[
       da(6,7.3,2.95,22,'w22-finial','Shrine Spire'),da(6,8.7,.65,22,'w22-door','Shrine Door'),
       da(2.2,3.1,1,24,'w22-shoji','West Shoji'),da(9.6,3.3,1,24,'w22-awn','East Awning'),
-      da(5.45,4.8,1.05,22,'w22-lamp1','North Bridge Lamp'),da(4.5,1.8,1.35,24,'w22-sakura','Sakura Petals'),
-      da(7.6,3.6,.95,22,'w22-flag','Terrace Pennant'),da(.94,3.84,.55,22,'w22-stonelamp','Stone Lantern'),
+      da(5.35,3.85,1.05,22,'w22-lamp1','North Bridge Lamp'),da(4.5,1.8,1.35,24,'w22-sakura','Sakura Petals'),
+      da(7.6,3.6,.95,22,'w22-flag','Terrace Pennant'),da(.66,3.92,.55,22,'w22-stonelamp','Stone Lantern'),
       da(2.6,9.6,.12,26,'w22-skiff','Lagoon Skiff'),da(9.6,9.4,.45,26,'w22-sail','Lotus Sail'),
       da(9.6,5.4,.85,24,'w22-umb','East Parasol'),da(2.9,6.85,1.05,22,'w22-lamp2','West Bridge Lamp'),
       da(7.3,1.8,1.3,24,'w22-tree2','Garden Pine'),da(10.8,2,.5,22,'w22-westdoor','East Pavilion Door'),
@@ -313,7 +313,7 @@ export const LATE_WORLDS = [
       {k:'custom',x:6.2,y:9.1,z:1.2,h:.4,o:1,draw:(ctx,P,rx,ry,rz)=>{
         const gp=P.p(rx,ry,rz);ctx.fillStyle='#FFFDF5';ctx.strokeStyle='#1E293B';ctx.lineWidth=1.4;ctx.beginPath();ctx.arc(gp.x,gp.y,5.5,0,Math.PI*2);ctx.fill();ctx.stroke();
       }},
-      Bt(9.2,9,.14,1.6,'x','#92400E',{sail:'#FFFBEB',al:'#0EA5E9'}),Bx(1.5,9.8,1.2,.65,.14,.5,'#854D0E'),Bx(1.72,9.92,.72,.4,.64,.1,'#38BDF8',{o:1}),
+      Bt(9.2,9,.14,1.6,'x','#92400E',{sail:'#FFFBEB',al:'#0EA5E9'}),Bx(3.1,10.1,1.2,.65,.14,.5,'#854D0E'),Bx(3.32,10.22,.72,.4,.64,.1,'#38BDF8',{o:1}),
       Lt(4.5,9.4,.14,.9,'#FDE047'),Lt(10.6,5.5,.14,.9,'#FDE047',{altC:'#34D399'}),
     ],
     diffs:[
@@ -323,7 +323,7 @@ export const LATE_WORLDS = [
       da(1.72,4.52,3.08,22,'w16-chimney','Foundry Cap'),da(2.6,8.8,.9,22,'w16-atelierwin','Atelier Window'),
       da(4.12,7.5,1.05,22,'w16-clock','Atelier Clock'),da(2.66,7.57,2.26,22,'w16-skylight','Roof Skylight'),
       da(6.2,9.1,1.1,22,'w16-tank','Steam Gauge'),da(9.2,9,.55,26,'w16-anchor','Skiff Sail'),
-      da(2.08,10.12,.65,22,'w16-scroll','Blueprint Scroll'),da(10.6,5.5,.95,22,'w16-eastlamp','Drydock Lamp'),
+      da(3.68,10.42,.65,22,'w16-scroll','Blueprint Scroll'),da(10.6,5.5,.95,22,'w16-eastlamp','Drydock Lamp'),
     ],
   }),
 ];
