@@ -4,7 +4,6 @@ import {
   MODE_META,
   renderDiffLog,
   renderGallery,
-  renderTitleChips,
   showSummaryModal,
   spawnFloatPopup,
   syncModePills,
@@ -24,10 +23,8 @@ import { LATE_WORLDS } from './worlds-late.js';
 export const WORLDS = [...EARLY_WORLDS, ...LATE_WORLDS];
 
 const $ = (id) => document.getElementById(id);
-const canvasOrig = $('canvas-original');
-const canvasTwin = $('canvas-twin');
-const ctxOrig = canvasOrig.getContext('2d');
-const ctxTwin = canvasTwin.getContext('2d');
+const canvasOrig = $('canvas-original'), canvasTwin = $('canvas-twin');
+const ctxOrig = canvasOrig.getContext('2d'), ctxTwin = canvasTwin.getContext('2d');
 
 function createOffscreenBuffer() {
   const c = document.createElement('canvas');
@@ -36,25 +33,24 @@ function createOffscreenBuffer() {
   return c;
 }
 
-const bufOrig = createOffscreenBuffer();
-const bufTwin = createOffscreenBuffer();
-const bufCtxOrig = bufOrig.getContext('2d');
-const bufCtxTwin = bufTwin.getContext('2d');
+const bufOrig = createOffscreenBuffer(), bufTwin = createOffscreenBuffer();
+const bufCtxOrig = bufOrig.getContext('2d'), bufCtxTwin = bufTwin.getContext('2d');
 
 const els = {
-  worldBadge: $('world-badge'), modeTag: $('mode-tag'), sceneTitleLeft: $('scene-title-left'), sceneSubtitleRight: $('scene-subtitle-right'),
-  panelHintStatus: $('panel-hint-status'), foundCount: $('found-count'), totalCount: $('total-count'), remainCount: $('remain-count'),
-  scoreVal: $('score-val'), streakPill: $('streak-pill'), accuracyBadge: $('accuracy-badge'), timerVal: $('timer-val'), timerBar: $('timer-bar'),
-  timerPill: $('timer-pill'), stageWrap: $('stage-wrap'), floatingLayer: $('floating-layer'), compassBadge: $('compass-badge'),
-  turnaroundBadge: $('turnaround-badge'), btnRotLeft: $('btn-rot-left'), btnRotRight: $('btn-rot-right'), btnDusk: $('btn-dusk'),
-  duskLabel: $('dusk-label'), hintCharges: $('hint-charges'), btnHint: $('btn-hint'), btnLoupe: $('btn-loupe'), btnMute: $('btn-mute'),
-  muteIcon: $('mute-icon'), btnWorlds: $('btn-worlds'), diffLog: $('diff-log'), latestSpotted: $('latest-spotted'),
-  titleOverlay: $('title-overlay'), titleModePills: $('title-mode-pills'), titleWorldChips: $('title-world-chips'),
-  btnStartPlay: $('btn-start-play'), btnOpenGallery: $('btn-open-gallery'), galleryModal: $('gallery-modal'),
-  galleryModePills: $('gallery-mode-pills'), galleryGrid: $('gallery-grid'), archiveProgress: $('archive-progress'),
-  btnCloseGallery: $('btn-close-gallery'), summaryModal: $('summary-modal'), summaryKicker: $('summary-kicker'),
-  summaryHeading: $('summary-heading'), summaryStars: $('summary-stars'), summarySub: $('summary-sub'),
-  summaryStats: $('summary-stats'), btnReplayWorld: $('btn-replay-world'), btnNextWorld: $('btn-next-world'),
+  worldBadge: $('world-badge'), sceneTitleLeft: $('scene-title-left'), sceneSubtitleRight: $('scene-subtitle-right'),
+  panelHintStatus: $('panel-hint-status'), foundCount: $('found-count'), remainCount: $('remain-count'),
+  escalatePill: $('escalate-pill'), scoreVal: $('score-val'), streakPill: $('streak-pill'), accuracyBadge: $('accuracy-badge'),
+  timerVal: $('timer-val'), timerBar: $('timer-bar'), timerPill: $('timer-pill'), stageWrap: $('stage-wrap'),
+  floatingLayer: $('floating-layer'), compassBadge: $('compass-badge'), turnaroundBadge: $('turnaround-badge'),
+  btnRotLeft: $('btn-rot-left'), btnRotRight: $('btn-rot-right'), btnDusk: $('btn-dusk'), duskLabel: $('dusk-label'),
+  hintCharges: $('hint-charges'), btnHint: $('btn-hint'), btnLoupe: $('btn-loupe'), btnMute: $('btn-mute'),
+  muteIcon: $('mute-icon'), btnWorlds: $('btn-worlds'), headerModePills: $('header-mode-pills'),
+  diffLog: $('diff-log'), latestSpotted: $('latest-spotted'), lastCatBadge: $('last-cat-badge'),
+  galleryModal: $('gallery-modal'), galleryModePills: $('gallery-mode-pills'), galleryGrid: $('gallery-grid'),
+  archiveProgress: $('archive-progress'), btnCloseGallery: $('btn-close-gallery'),
+  summaryModal: $('summary-modal'), summaryKicker: $('summary-kicker'), summaryHeading: $('summary-heading'),
+  summaryStars: $('summary-stars'), summarySub: $('summary-sub'), summaryStats: $('summary-stats'),
+  btnReplayWorld: $('btn-replay-world'), btnNextWorld: $('btn-next-world'),
 };
 
 const records = {};
@@ -92,12 +88,10 @@ function refreshHud() {
 }
 
 function initialTimeFor(world, mode) {
-  if (mode === 'blitz') return 60;
-  if (mode === 'zen') return 999;
-  return world.duration;
+  return mode === 'blitz' ? 60 : mode === 'zen' ? 999 : world.duration;
 }
 
-function loadWorld(idx, startPlaying = true) {
+function loadWorld(idx) {
   state.worldIndex = (idx + WORLDS.length) % WORLDS.length;
   state.world = WORLDS[state.worldIndex];
   state.foundIds = new Set();
@@ -116,17 +110,13 @@ function loadWorld(idx, startPlaying = true) {
   state.missMark = null;
   state.frozenTime = null;
   state.lastTickSecond = -1;
-  state.phase = startPlaying ? 'playing' : 'title';
+  state.phase = 'playing';
 
   els.summaryModal.classList.add('hidden');
   els.galleryModal.classList.add('hidden');
-  els.titleOverlay.classList.toggle('hidden', state.phase !== 'title');
 
   syncModePills(state.mode);
-  renderDiffLog(els.diffLog, els.latestSpotted, state.world, state.findOrder);
-  renderTitleChips(els.titleWorldChips, WORLDS, state.world.id, (picked) => {
-    loadWorld(picked, false);
-  });
+  renderDiffLog(els.diffLog, els.latestSpotted, els.lastCatBadge, state.world, state.findOrder);
   refreshHud();
 }
 
@@ -134,17 +124,14 @@ function setMode(newMode) {
   if (!MODE_META[newMode]) return;
   state.mode = newMode;
   syncModePills(newMode);
-  const keepTitle = state.phase === 'title';
-  loadWorld(state.worldIndex, !keepTitle);
+  loadWorld(state.worldIndex);
 }
 
 function recordProgress(won) {
-  const w = state.world;
-  const prev = records[w.id] || { bestFound: 0, stars: 0, bestScore: 0 };
-  const stars = computeStars(state, won);
+  const w = state.world, prev = records[w.id] || { bestFound: 0, stars: 0, bestScore: 0 };
   records[w.id] = {
     bestFound: Math.max(prev.bestFound, state.foundIds.size),
-    stars: Math.max(prev.stars, stars),
+    stars: Math.max(prev.stars, computeStars(state, won)),
     bestScore: Math.max(prev.bestScore, state.score),
   };
 }
@@ -186,9 +173,7 @@ function toggleLoupe(explicit = null) {
 
 function openGallery() {
   syncModePills(state.mode);
-  renderGallery(els.galleryGrid, els.archiveProgress, WORLDS, state.worldIndex, records, (picked) => {
-    loadWorld(picked, true);
-  });
+  renderGallery(els.galleryGrid, els.archiveProgress, WORLDS, state.worldIndex, records, (picked) => loadWorld(picked));
   els.galleryModal.classList.remove('hidden');
 }
 
@@ -197,25 +182,17 @@ function closeGallery() {
 }
 
 function handleCanvasClick(side, lx, ly, nowSec) {
-  if (state.phase === 'title') {
-    state.phase = 'playing';
-    els.titleOverlay.classList.add('hidden');
-  }
   if (state.phase !== 'playing') return;
 
   state.clicks += 1;
-  let best = null;
-  let bestPt = null;
-  let bestDist = Infinity;
+  let best = null, bestPt = null, bestDist = Infinity;
 
   for (const d of state.world.diffs) {
     if (state.foundIds.has(d.id)) continue;
     const pt = projectDiff(state.world.P, d, state.rot);
     const dist = Math.hypot(lx - pt.x, ly - pt.y);
     if (dist <= d.r && dist < bestDist) {
-      best = d;
-      bestPt = pt;
-      bestDist = dist;
+      best = d; bestPt = pt; bestDist = dist;
     }
   }
 
@@ -223,13 +200,14 @@ function handleCanvasClick(side, lx, ly, nowSec) {
   const mult = (MODE_META[state.mode] || MODE_META.campaign).mult;
 
   if (best) {
+    const pastTenMult = state.foundIds.size >= 10 ? 2 : 1;
     state.hits += 1;
     state.foundIds.add(best.id);
     state.findOrder.push(best.id);
     state.streak += 1;
     state.bestStreak = Math.max(state.bestStreak, state.streak);
 
-    const gained = Math.round((200 + (state.streak - 1) * 50) * mult);
+    const gained = Math.round((100 + Math.min(state.streak - 1, 6) * 50) * mult * pastTenMult);
     state.score += gained;
 
     if (state.hintId === best.id) {
@@ -243,7 +221,7 @@ function handleCanvasClick(side, lx, ly, nowSec) {
     const msg = state.streak >= 2 ? `+${gained} · STREAK ×${state.streak}!` : `+${gained} · ${best.label}`;
     spawnFloatPopup(els.floatingLayer, targetCanvas, bestPt.x, bestPt.y - 16, msg, 'good');
 
-    renderDiffLog(els.diffLog, els.latestSpotted, state.world, state.findOrder);
+    renderDiffLog(els.diffLog, els.latestSpotted, els.lastCatBadge, state.world, state.findOrder);
 
     if (state.foundIds.size === state.world.diffs.length) {
       if (state.mode !== 'zen') state.score += Math.round(state.timeLeft * 10 * mult);
@@ -256,9 +234,7 @@ function handleCanvasClick(side, lx, ly, nowSec) {
     }
   } else {
     state.streak = 0;
-    if (state.mode !== 'zen') {
-      state.timeLeft = Math.max(0, state.timeLeft - 5);
-    }
+    if (state.mode !== 'zen') state.timeLeft = Math.max(0, state.timeLeft - 5);
     state.missMark = { x: lx, y: ly, until: nowSec + 0.55 };
     audio.playMiss();
 
@@ -280,53 +256,31 @@ function handleCanvasClick(side, lx, ly, nowSec) {
 
 function getLogicalCoords(canvasEl, clientX, clientY) {
   const rect = canvasEl.getBoundingClientRect();
-  return {
-    x: ((clientX - rect.left) / rect.width) * LOGICAL_W,
-    y: ((clientY - rect.top) / rect.height) * LOGICAL_H,
-  };
+  return { x: ((clientX - rect.left) / rect.width) * LOGICAL_W, y: ((clientY - rect.top) / rect.height) * LOGICAL_H };
 }
 
 function attachCanvasEvents(canvasEl, side) {
   canvasEl.addEventListener('pointermove', (ev) => {
     const pt = getLogicalCoords(canvasEl, ev.clientX, ev.clientY);
-    state.pointer.x = pt.x;
-    state.pointer.y = pt.y;
-    state.pointer.inside = true;
-    state.pointer.side = side;
+    state.pointer.x = pt.x; state.pointer.y = pt.y; state.pointer.inside = true; state.pointer.side = side;
   });
-
   canvasEl.addEventListener('pointerleave', () => {
     if (!state.rmbLoupe) state.pointer.inside = false;
   });
-
   canvasEl.addEventListener('contextmenu', (ev) => ev.preventDefault());
-
   canvasEl.addEventListener('pointerdown', (ev) => {
     const pt = getLogicalCoords(canvasEl, ev.clientX, ev.clientY);
-    state.pointer.x = pt.x;
-    state.pointer.y = pt.y;
-    state.pointer.inside = true;
-    state.pointer.side = side;
-
+    state.pointer.x = pt.x; state.pointer.y = pt.y; state.pointer.inside = true; state.pointer.side = side;
     if (ev.button === 2) {
-      state.rmbLoupe = true;
-      state.loupeActive = true;
-      audio.playLoupe(true);
-      refreshHud();
-      return;
+      state.rmbLoupe = true; state.loupeActive = true; audio.playLoupe(true); refreshHud(); return;
     }
-    if (ev.button === 0) {
-      handleCanvasClick(side, pt.x, pt.y, performance.now() / 1000);
-    }
+    if (ev.button === 0) handleCanvasClick(side, pt.x, pt.y, performance.now() / 1000);
   });
 }
 
 window.addEventListener('pointerup', (ev) => {
   if (ev.button === 2 && state.rmbLoupe) {
-    state.rmbLoupe = false;
-    state.loupeActive = false;
-    audio.playLoupe(false);
-    refreshHud();
+    state.rmbLoupe = false; state.loupeActive = false; audio.playLoupe(false); refreshHud();
   }
 });
 
@@ -340,7 +294,7 @@ function bindModeContainer(container) {
     if (btn && btn.dataset.mode) setMode(btn.dataset.mode);
   });
 }
-bindModeContainer(els.titleModePills);
+bindModeContainer(els.headerModePills);
 bindModeContainer(els.galleryModePills);
 
 els.btnRotLeft.addEventListener('click', () => rotateTurntable(-1));
@@ -349,113 +303,69 @@ els.btnDusk.addEventListener('click', toggleDusk);
 els.btnHint.addEventListener('click', () => triggerHint(performance.now() / 1000));
 els.btnLoupe.addEventListener('click', () => toggleLoupe());
 els.btnMute.addEventListener('click', () => {
-  const m = audio.toggleMute();
-  els.muteIcon.textContent = m ? '🔇' : '🔊';
+  els.muteIcon.textContent = audio.toggleMute() ? '🔇' : '🔊';
 });
 els.btnWorlds.addEventListener('click', openGallery);
-els.btnOpenGallery.addEventListener('click', openGallery);
 els.btnCloseGallery.addEventListener('click', closeGallery);
-els.btnStartPlay.addEventListener('click', () => {
-  state.phase = 'playing';
-  els.titleOverlay.classList.add('hidden');
-  refreshHud();
-});
-els.btnReplayWorld.addEventListener('click', () => loadWorld(state.worldIndex, true));
-els.btnNextWorld.addEventListener('click', () => loadWorld(state.worldIndex + 1, true));
+els.btnReplayWorld.addEventListener('click', () => loadWorld(state.worldIndex));
+els.btnNextWorld.addEventListener('click', () => loadWorld(state.worldIndex + 1));
 
 window.addEventListener('keydown', (ev) => {
   const k = ev.key.toLowerCase();
-  if (k === 'escape') {
-    closeGallery();
-    return;
-  }
-  if (k === 'g') {
-    if (els.galleryModal.classList.contains('hidden')) openGallery();
-    else closeGallery();
-    return;
-  }
+  if (k === 'escape') { closeGallery(); return; }
+  if (k === 'g') { if (els.galleryModal.classList.contains('hidden')) openGallery(); else closeGallery(); return; }
   if (k === 'q') rotateTurntable(-1);
   else if (k === 'e') rotateTurntable(1);
   else if (k === 'l') toggleDusk();
   else if (k === 'h') triggerHint(performance.now() / 1000);
   else if (k === 'z') toggleLoupe();
-  else if (k === 'm') {
-    const m = audio.toggleMute();
-    els.muteIcon.textContent = m ? '🔇' : '🔊';
-  } else if (k === 'n') loadWorld(state.worldIndex + 1, true);
-  else if (k === 'p') loadWorld(state.worldIndex - 1, true);
-  else if (k === 'r') loadWorld(state.worldIndex, true);
-  else if (k === ' ') {
-    ev.preventDefault();
-    if (state.phase === 'title') {
-      state.phase = 'playing';
-      els.titleOverlay.classList.add('hidden');
-      refreshHud();
-    } else {
-      triggerBlink(performance.now() / 1000);
-    }
-  } else if (k === 'enter' && state.phase === 'title') {
-    ev.preventDefault();
-    state.phase = 'playing';
-    els.titleOverlay.classList.add('hidden');
-    refreshHud();
-  }
+  else if (k === 'm') els.muteIcon.textContent = audio.toggleMute() ? '🔇' : '🔊';
+  else if (k === 'n') loadWorld(state.worldIndex + 1);
+  else if (k === 'p') loadWorld(state.worldIndex - 1);
+  else if (k === 'r') loadWorld(state.worldIndex);
+  else if (k === ' ') { ev.preventDefault(); triggerBlink(performance.now() / 1000); }
 });
 
-// Deterministic Shot Showcase States (?shot=title|canal-hunt|loupe-turntable|after-ten-urgent)
+// Deterministic Unobstructed Showcase States (?shot=title|canal-hunt|loupe-turntable|after-ten-urgent)
 function applyQueryShot() {
-  const params = new URLSearchParams(window.location.search);
-  const shot = params.get('shot');
+  const shot = new URLSearchParams(window.location.search).get('shot');
   if (!shot) {
-    loadWorld(0, false);
+    loadWorld(0);
     return;
   }
 
   if (shot === 'title') {
-    loadWorld(0, false);
-    ['w1-chimney', 'w1-boat'].forEach((id) => {
+    loadWorld(15); // 16 · Timber Shipyard Cove (6 FOUND | 6 LEFT, unobstructed cover!)
+    ['w16b-shutter', 'w16b-flag', 'w16b-awn', 'w16b-finial', 'w16b-lamp', 'w16b-crate'].forEach((id) => {
       state.foundIds.add(id);
       state.findOrder.push(id);
     });
-    state.score = 450;
-    state.streak = 2;
-    state.timeLeft = 112;
-    state.frozenTime = 2.2;
-    renderDiffLog(els.diffLog, els.latestSpotted, state.world, state.findOrder);
+    state.score = 1950; state.streak = 5; state.hits = 6; state.clicks = 6; state.timeLeft = 108; state.frozenTime = 2.2;
+    const pt = projectDiff(state.world.P, state.world.diffs[8], 0);
+    state.pointer = { x: 416, y: 248, inside: true, side: 'twin' };
+    renderDiffLog(els.diffLog, els.latestSpotted, els.lastCatBadge, state.world, state.findOrder);
     refreshHud();
+    requestAnimationFrame(() => spawnFloatPopup(els.floatingLayer, canvasTwin, pt.x, pt.y - 22, '+400 · STREAK ×5!', 'good', true));
   } else if (shot === 'canal-hunt') {
-    loadWorld(7, true); // Venetian Book Quay (Set II, 10 diffs)
+    loadWorld(7); // 08 · Venetian Book Quay (5 FOUND | 5 LEFT)
     ['w8-finial', 'w8-awning', 'w8-shutter', 'w8-lamp', 'w8-gondola'].forEach((id) => {
       state.foundIds.add(id);
       state.findOrder.push(id);
     });
-    state.score = 1650;
-    state.streak = 5;
-    state.hits = 5;
-    state.clicks = 5;
-    state.timeLeft = 94;
-    state.frozenTime = 2.8;
+    state.score = 1650; state.streak = 5; state.hits = 5; state.clicks = 5; state.timeLeft = 94; state.frozenTime = 2.8;
     const pt = projectDiff(state.world.P, state.world.diffs[8], 0);
     state.pointer = { x: 412, y: 268, inside: true, side: 'twin' };
-    renderDiffLog(els.diffLog, els.latestSpotted, state.world, state.findOrder);
+    renderDiffLog(els.diffLog, els.latestSpotted, els.lastCatBadge, state.world, state.findOrder);
     refreshHud();
-    requestAnimationFrame(() => {
-      spawnFloatPopup(els.floatingLayer, canvasTwin, pt.x, pt.y - 24, '+400 · STREAK ×5!', 'good', true);
-    });
+    requestAnimationFrame(() => spawnFloatPopup(els.floatingLayer, canvasTwin, pt.x, pt.y - 24, '+400 · STREAK ×5!', 'good', true));
   } else if (shot === 'loupe-turntable') {
-    loadWorld(17, true); // Canal Lock Apothecary (Set V · 12 diffs) rotated SW!
-    state.rot = 2; // VIEW: SW
+    loadWorld(17); // 18 · Canal Lock Apothecary rotated SW (4 FOUND | 8 LEFT)
+    state.rot = 2;
     ['w18-lamp', 'w18-shutter', 'w18-pane', 'w18-tree'].forEach((id) => {
       state.foundIds.add(id);
       state.findOrder.push(id);
     });
-    state.score = 1350;
-    state.streak = 4;
-    state.hits = 4;
-    state.clicks = 4;
-    state.hintsLeft = 2;
-    state.timeLeft = 82;
-    state.frozenTime = 1.6;
+    state.score = 1350; state.streak = 4; state.hits = 4; state.clicks = 4; state.hintsLeft = 2; state.timeLeft = 82; state.frozenTime = 1.6;
     const finialDiff = state.world.diffs.find((d) => d.id === 'w18-finial');
     const hintDiff = state.world.diffs.find((d) => d.id === 'w18-barge');
     if (finialDiff) {
@@ -463,36 +373,23 @@ function applyQueryShot() {
       state.pointer = { x: fpt.x, y: fpt.y, inside: true, side: 'twin' };
     }
     state.loupeActive = true;
-    if (hintDiff) {
-      state.hintId = hintDiff.id;
-      state.hintUntil = 99;
-    }
-    renderDiffLog(els.diffLog, els.latestSpotted, state.world, state.findOrder);
+    if (hintDiff) { state.hintId = hintDiff.id; state.hintUntil = 99; }
+    renderDiffLog(els.diffLog, els.latestSpotted, els.lastCatBadge, state.world, state.findOrder);
     refreshHud();
   } else if (shot === 'after-ten-urgent') {
-    loadWorld(23, true); // Skyship Drydock Atelier (Set VI · 14 diffs) in Lantern Dusk!
+    loadWorld(23); // 24 · Skyship Drydock Atelier in Lantern Dusk (11 FOUND | 3 LEFT · PAST 10 ×2 ACTIVE!)
     state.dusk = true;
-    const foundList = [
-      'w16-envelope', 'w16-gondola', 'w16-flag', 'w16-crane',
-      'w16-foundry', 'w16-chimney', 'w16-atelierwin', 'w16-clock',
-      'w16-tank', 'w16-scroll', 'w16-eastlamp',
-    ];
-    foundList.forEach((id) => {
+    ['w16-envelope', 'w16-gondola', 'w16-flag', 'w16-crane', 'w16-foundry', 'w16-chimney',
+     'w16-atelierwin', 'w16-clock', 'w16-tank', 'w16-scroll', 'w16-eastlamp'].forEach((id) => {
       state.foundIds.add(id);
       state.findOrder.push(id);
     });
-    state.score = 4150;
-    state.streak = 6;
-    state.hits = 11;
-    state.clicks = 12;
-    state.hintsLeft = 1;
-    state.timeLeft = 18;
-    state.frozenTime = 2.0;
+    state.score = 4150; state.streak = 6; state.hits = 11; state.clicks = 12; state.hintsLeft = 1; state.timeLeft = 18; state.frozenTime = 2.0;
     state.pointer = { x: 432, y: 245, inside: true, side: 'original' };
-    renderDiffLog(els.diffLog, els.latestSpotted, state.world, state.findOrder);
+    renderDiffLog(els.diffLog, els.latestSpotted, els.lastCatBadge, state.world, state.findOrder);
     refreshHud();
   } else {
-    loadWorld(0, true);
+    loadWorld(0);
   }
 }
 
@@ -504,24 +401,15 @@ function loop(now) {
   if (state.mode !== 'zen' && state.frozenTime === null && state.phase === 'playing' && els.galleryModal.classList.contains('hidden')) {
     state.timeLeft = Math.max(0, state.timeLeft - dt);
     const sec = Math.ceil(state.timeLeft);
-    if (sec <= 12 && sec > 0 && sec !== state.lastTickSecond) {
-      state.lastTickSecond = sec;
-      audio.playTick();
-    }
+    if (sec <= 12 && sec > 0 && sec !== state.lastTickSecond) { state.lastTickSecond = sec; audio.playTick(); }
     if (state.timeLeft <= 0) {
-      state.phase = 'lost';
-      recordProgress(false);
-      audio.playTimeUp();
-      showSummaryModal(els, state, false);
+      state.phase = 'lost'; recordProgress(false); audio.playTimeUp(); showSummaryModal(els, state, false);
     }
     refreshHud();
   }
 
   const animTime = state.frozenTime !== null ? state.frozenTime : now / 1000;
-  if (state.hintId && animTime >= state.hintUntil) {
-    state.hintId = null;
-    refreshHud();
-  }
+  if (state.hintId && animTime >= state.hintUntil) { state.hintId = null; refreshHud(); }
 
   bufCtxOrig.setTransform(BUFFER_SCALE, 0, 0, BUFFER_SCALE, 0, 0);
   bufCtxOrig.clearRect(0, 0, LOGICAL_W, LOGICAL_H);
@@ -547,34 +435,16 @@ function loop(now) {
 window.__DIORAMA_API__ = {
   getWorlds: () => WORLDS.map((w) => ({ id: w.id, index: w.index, title: w.title, set: w.set, diffs: w.diffs })),
   getRotatedDiffs: (wi, rot = 0) => WORLDS[wi].diffs.map((d) => ({ ...d, ...projectDiff(WORLDS[wi].P, d, rot) })),
-  loadWorld: (idx) => loadWorld(idx, true),
+  loadWorld: (idx) => loadWorld(idx),
   setMode: (m) => setMode(m),
-  setRot: (r) => {
-    state.rot = ((r % 4) + 4) % 4;
-    refreshHud();
-  },
-  setDusk: (val) => {
-    state.dusk = Boolean(val);
-    refreshHud();
-  },
-  freezeAt: (t) => {
-    state.frozenTime = t;
-  },
+  setRot: (r) => { state.rot = ((r % 4) + 4) % 4; refreshHud(); },
+  setDusk: (val) => { state.dusk = Boolean(val); refreshHud(); },
+  freezeAt: (t) => { state.frozenTime = t; },
   getState: () => ({
-    mode: state.mode,
-    worldIndex: state.worldIndex,
-    worldId: state.world.id,
-    phase: state.phase,
-    rot: state.rot,
-    dusk: state.dusk,
-    foundCount: state.foundIds.size,
-    totalDiffs: state.world.diffs.length,
-    score: state.score,
-    streak: state.streak,
-    timeLeft: state.timeLeft,
-    hintsLeft: state.hintsLeft,
-    loupeActive: state.loupeActive,
-    blinkUntil: state.blinkUntil,
+    mode: state.mode, worldIndex: state.worldIndex, worldId: state.world.id, phase: state.phase,
+    rot: state.rot, dusk: state.dusk, foundCount: state.foundIds.size, totalDiffs: state.world.diffs.length,
+    score: state.score, streak: state.streak, timeLeft: state.timeLeft, hintsLeft: state.hintsLeft,
+    loupeActive: state.loupeActive, blinkUntil: state.blinkUntil,
   }),
 };
 

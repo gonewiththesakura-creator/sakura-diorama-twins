@@ -8,7 +8,7 @@ An original rotating 2.5D sunlit miniature spot-the-difference game built for [m
 
 ## Overview
 
-Inspect twin **ORIGINAL** and **TWIN** 2.5D isometric architectural dioramas side by side across **24 rotating miniature worlds**, **264 verified differences**, **6 themed sets**, **72 mastery stars**, and **3 play modes** (`Campaign`, `60s Blitz`, and `Zen`).
+Inspect twin **ORIGINAL** and **TWIN** 2.5D isometric architectural dioramas side by side on a sunlit drafting-mat workshop tabletop across **24 rotating miniature worlds**, **264 verified differences**, **6 themed sets**, **72 mastery stars**, and **3 play modes** (`Campaign`, `60s Blitz`, and `Zen`). Living miniature villagers, benches, flowering hedges, canal ducks, festive bunting, and chimney smoke bring every walnut-tray diorama to life identically across both twins.
 
 ### Worlds & Sets (24 Worlds · 264 Differences · 72 Stars)
 - **Set I — Sunlit Harbors (4 × 8 = 32)**: *Coastal Windmill Pier*, *Kyoto Canal Bridge*, *Alpine Viaduct Station*, *Mediterranean Harbor Market*
@@ -18,12 +18,11 @@ Inspect twin **ORIGINAL** and **TWIN** 2.5D isometric architectural dioramas sid
 - **Set V — High Citadels (4 × 12 = 48)**: *Saffron Spice Bazaar*, *Canal Lock Apothecary*, *Glacier Cableway Lodge*, *Moonlit Lantern Citadel*
 - **Set VI — Master Guild Ateliers (4 × 14 = 56)**: *Clockmaker Grand Arcade*, *Floating Lotus Shrine*, *Emerald Railway Terminus*, *Skyship Drydock Atelier*
 
-### Controls & Features
-- **`[Q]` / `[E]` — Synchronized 4-Angle Isometric Turntable (`NE / SE / SW / NW`)**: Rotate both twin worlds 90° simultaneously with topological painter's depth sorting, transformed hitboxes, and a `↻ Turnaround` cue when differences sit on the far side.
-- **`[L]` — Day / Lantern Dusk Toggle**: Switch between golden-hour sunbeams and starry twilight lantern glow with illuminated windows and water reflections.
-- **`[Z]` or Right-Click Hold — `2.5×` Optical Loupe**: Magnify shingles, clock hands, shutters, and miniature props on both twins.
-- **`[Space]` — Blink Compare Reticle**: Alternate Original & Twin views inside your inspection reticle.
-- **`[H]` — Golden Radar Hint** & **`[G]` — 24-World Archive & Mode Select** (`Campaign`, `60s Blitz`, `Zen`), plus **`[N]`/`[P]`**, **`[R]`**, **`[M]`** Web Audio SFX.
+### Controls & Scoring
+- **`[Q]` / `[E]` — Synchronized 4-Angle Isometric Turntable (`NE / SE / SW / NW`)**: Rotate both twin worlds 90° simultaneously with topological painter's depth sorting, transformed hitboxes, and a live `↻ N round back` turnaround cue.
+- **`FIRST 10: +100 · PAST 10: ×2` Escalation**: Finds #11+ activate **PAST 10 ×2** double-point scoring across Set IV–VI boards.
+- **`[L]` — Day / Lantern Dusk Toggle**: Switch between the sunlit cutting-mat workbench and a starry indigo dusk studio with glowing windows and warm water reflections.
+- **`[Z]` or Right-Click Hold — `2.5×` Optical Loupe**, **`[Space]` — Blink Compare**, **`[H]` — Golden Radar Hint**, **`[G]` — 24-World Archive & Mode Select**, **`[M]` — Web Audio SFX**.
 - **100% Offline Static Bundle**: Pure HTML5 Canvas, CSS, Web Audio API, and modular ES2022 JavaScript with zero external network requests.
 
 ## Running Locally

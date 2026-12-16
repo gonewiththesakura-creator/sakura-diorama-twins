@@ -62,7 +62,9 @@ export const makeWorld = (cfg) => {
   const duration = cfg.duration || (meta ? meta[2] : 140);
   const palette = cfg.palette || (cfg.sky ? { skyTop: cfg.sky[0], skyMid: cfg.sky[1], skyBot: cfg.sky[2], swatch: `linear-gradient(90deg,${cfg.sky[3]},${cfg.sky[4]},${cfg.sky[5]})`, mote: cfg.sky[6] } : {});
   const plinth = cfg.plinth || (cfg.pl ? { top: cfg.pl[0], earth1: cfg.pl[1], earth2: cfg.pl[2] } : {});
-  return { ...cfg, set, setLabel, duration, palette, plinth, P, diffs: cfg.diffs || cfg.buildDiffs(P) };
+  const w = { ...cfg, set, setLabel, duration, palette, plinth, P, diffs: cfg.diffs || cfg.buildDiffs(P) };
+  w.ambient = buildAmbientLife(w);
+  return w;
 };
 export const da = (a, b, c, d, e, f, g, h) => typeof a === 'number' ? diffAnchor(BASE_P, a, b, c, d, e, f, g || 'Detail') : diffAnchor(a, b, c, d, e, f, g, h || 'Detail');
 export const wt = (x, y, w, d, depth, shallow, deep, rim) => ({ x, y, w, d, depth, shallow, deep, rim });
@@ -95,12 +97,12 @@ export function mixHex(hexA, hexB, t) {
   return `rgb(${Math.round(r1 + (r2 - r1) * t)},${Math.round(g1 + (g2 - g1) * t)},${Math.round(b1 + (b2 - b1) * t)})`;
 }
 
-export function sunFaces(baseHex, dusk = false, strokeAlpha = 0.34) {
+export function sunFaces(baseHex, dusk = false, strokeAlpha = 0.42) {
   return {
-    top: dusk ? mixHex(baseHex, '#5E6B9C', 0.22) : mixHex(baseHex, '#FFFDF5', 0.22),
+    top: dusk ? mixHex(baseHex, '#5E6B9C', 0.22) : mixHex(baseHex, '#FFFDF5', 0.24),
     left: dusk ? mixHex(baseHex, '#1D274A', 0.34) : baseHex,
-    right: dusk ? mixHex(baseHex, '#0F152B', 0.5) : mixHex(baseHex, '#28324F', 0.32),
-    ink: `rgba(18, 22, 34, ${dusk ? strokeAlpha + 0.12 : strokeAlpha})`,
+    right: dusk ? mixHex(baseHex, '#0F152B', 0.5) : mixHex(baseHex, '#28324F', 0.34),
+    ink: `rgba(38, 28, 22, ${dusk ? strokeAlpha + 0.12 : strokeAlpha})`,
   };
 }
 
@@ -124,45 +126,51 @@ const dot = (ctx, x, y, r, fill, stroke = null, lw = 0.85) => {
 export function drawBackdrop(ctx, palette, dusk, time) {
   const g = ctx.createLinearGradient(0, 0, 0, LOGICAL_H);
   if (dusk) {
-    g.addColorStop(0, '#111730'); g.addColorStop(0.55, '#253055'); g.addColorStop(1, '#684461');
+    g.addColorStop(0, '#0E1428'); g.addColorStop(0.55, '#1D2748'); g.addColorStop(1, '#432D4E');
   } else {
-    g.addColorStop(0, palette.skyTop); g.addColorStop(0.58, palette.skyMid); g.addColorStop(1, palette.skyBot);
+    g.addColorStop(0, '#EFE6D3'); g.addColorStop(0.58, '#E4D6BE'); g.addColorStop(1, '#CFC0A3');
   }
   ctx.fillStyle = g; ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
 
   if (dusk) {
     for (let i = 0; i < 24; i++) dot(ctx, ((i * 97 + 23) % 520) + 20, ((i * 53 + 17) % 135) + 14, 0.85 + Math.sin(time * 2.5 + i) * 0.45, 'rgba(255,248,220,0.78)');
-    dot(ctx, 482, 46, 13.5, '#FEF08A'); dot(ctx, 488, 42, 11.5, '#141B36');
+    dot(ctx, 482, 46, 13.5, '#FEF08A'); dot(ctx, 488, 42, 11.5, '#121934');
   } else {
-    const sg = ctx.createRadialGradient(78, 50, 8, 78, 50, 245);
-    sg.addColorStop(0, 'rgba(255,250,220,0.8)'); sg.addColorStop(0.45, 'rgba(255,232,175,0.24)'); sg.addColorStop(1, 'rgba(255,232,175,0)');
+    const sg = ctx.createRadialGradient(84, 54, 10, 84, 54, 340);
+    sg.addColorStop(0, 'rgba(255,252,235,0.72)'); sg.addColorStop(0.5, 'rgba(255,240,205,0.22)'); sg.addColorStop(1, 'rgba(255,240,205,0)');
     ctx.fillStyle = sg; ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
-    poly(ctx, [{ x: 30, y: 0 }, { x: 110, y: 0 }, { x: 280, y: 310 }, { x: 170, y: 310 }], 'rgba(255,249,224,0.1)');
-    poly(ctx, [{ x: 140, y: 0 }, { x: 210, y: 0 }, { x: 390, y: 290 }, { x: 305, y: 290 }], 'rgba(255,249,224,0.08)');
+    // Sunlit workshop cutting-mat isometric grid lines
+    ctx.strokeStyle = 'rgba(116, 96, 68, 0.1)'; ctx.lineWidth = 0.8;
+    for (let x = -LOGICAL_H * 1.8; x < LOGICAL_W + LOGICAL_H * 1.8; x += 36) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + LOGICAL_H * 1.732, LOGICAL_H); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x - LOGICAL_H * 1.732, LOGICAL_H); ctx.stroke();
+    }
+    // Subtle cutting-mat ruler ticks along top & bottom edges
+    ctx.strokeStyle = 'rgba(104, 84, 56, 0.22)'; ctx.lineWidth = 1;
+    for (let rx = 24; rx <= LOGICAL_W - 24; rx += 18) {
+      const h = rx % 72 === 24 ? 7 : 3.5;
+      ctx.beginPath(); ctx.moveTo(rx, 8); ctx.lineTo(rx, 8 + h); ctx.moveTo(rx, LOGICAL_H - 8); ctx.lineTo(rx, LOGICAL_H - 8 - h); ctx.stroke();
+    }
+    // Soft painted-edge tabletop vignette
+    const vg = ctx.createRadialGradient(LOGICAL_W * 0.5, LOGICAL_H * 0.5, 160, LOGICAL_W * 0.5, LOGICAL_H * 0.5, 370);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(92,72,46,0.16)');
+    ctx.fillStyle = vg; ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
   }
-  ctx.fillStyle = dusk ? 'rgba(18,22,42,0.34)' : 'rgba(120,145,178,0.16)';
-  ctx.beginPath(); ctx.moveTo(0, 290); ctx.quadraticCurveTo(140, 242, 285, 278); ctx.quadraticCurveTo(430, 236, 560, 282); ctx.lineTo(560, LOGICAL_H); ctx.lineTo(0, LOGICAL_H); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = dusk ? 'rgba(14,18,36,0.45)' : 'rgba(100,128,162,0.19)';
-  ctx.beginPath(); ctx.moveTo(0, 342); ctx.quadraticCurveTo(135, 296, 265, 326); ctx.quadraticCurveTo(410, 286, 560, 330); ctx.lineTo(560, LOGICAL_H); ctx.lineTo(0, LOGICAL_H); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = dusk ? 'rgba(255,240,200,0.08)' : 'rgba(40,55,85,0.08)'; ctx.lineWidth = 1; ctx.strokeRect(8, 8, LOGICAL_W - 16, LOGICAL_H - 16);
-  const drift = (time * 4.2) % (LOGICAL_W + 160), cCol = dusk ? 'rgba(165,175,215,0.16)' : 'rgba(255,253,246,0.72)';
-  drawCloud(ctx, (drift + 36) % (LOGICAL_W + 140) - 70, 48, 0.85, cCol);
-  drawCloud(ctx, (drift * 0.72 + 310) % (LOGICAL_W + 140) - 70, 70, 0.68, cCol);
-  const mCol = dusk ? 'rgba(253,224,71,0.35)' : (palette.mote || 'rgba(255,252,240,0.55)');
-  for (let i = 0; i < 10; i++) dot(ctx, ((i * 67 + time * (4 + (i % 3))) % (LOGICAL_W - 40)) + 20, ((i * 43 + Math.sin(time * 0.9 + i) * 14) % 240) + 30, 1.5, mCol);
-}
-
-function drawCloud(ctx, x, y, s, color) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-  dot(ctx, 0, 0, 14, color); dot(ctx, 15, -4, 17, color); dot(ctx, 32, 0, 13, color);
-  ctx.restore();
+  ctx.strokeStyle = dusk ? 'rgba(255,240,200,0.12)' : 'rgba(96,76,52,0.22)'; ctx.lineWidth = 1; ctx.strokeRect(8, 8, LOGICAL_W - 16, LOGICAL_H - 16);
+  const mCol = dusk ? 'rgba(253,224,71,0.34)' : (palette.mote || 'rgba(255,252,240,0.45)');
+  for (let i = 0; i < 8; i++) dot(ctx, ((i * 67 + time * (4 + (i % 3))) % (LOGICAL_W - 40)) + 20, ((i * 43 + Math.sin(time * 0.9 + i) * 14) % 240) + 30, 1.4, mCol);
 }
 
 export function isoPlinth(ctx, P, colors, dusk) {
-  const c = P.p(GRID_SIZE * 0.5, GRID_SIZE * 0.5, -1.72);
-  ctx.fillStyle = dusk ? 'rgba(6, 8, 18, 0.38)' : 'rgba(18, 24, 38, 0.24)';
-  ctx.beginPath(); ctx.ellipse(c.x + 6, c.y + 10, GRID_SIZE * P.s * 0.63, GRID_SIZE * P.s * 0.33, 0, 0, Math.PI * 2); ctx.fill();
-  isoBox(ctx, P, 0.14, 0.14, -1.18, GRID_SIZE - 0.28, GRID_SIZE - 0.28, 0.68, colors.earth2, dusk);
+  const c = P.p(GRID_SIZE * 0.5, GRID_SIZE * 0.5, -1.78);
+  ctx.fillStyle = dusk ? 'rgba(4,6,14,0.46)' : 'rgba(46,34,20,0.24)';
+  ctx.beginPath(); ctx.ellipse(c.x + 8, c.y + 12, GRID_SIZE * P.s * 0.68, GRID_SIZE * P.s * 0.36, 0, 0, TAU); ctx.fill();
+  // Walnut wooden display tray rim + brass corner studs
+  isoBox(ctx, P, -0.28, -0.28, -1.34, GRID_SIZE + 0.56, GRID_SIZE + 0.56, 0.36, '#6E462B', dusk, { topOverride: '#845738' });
+  for (const [sx, sy] of [[0.02, 0.02], [11.98, 0.02], [11.98, 11.98], [0.02, 11.98]]) {
+    const sp = P.p(sx, sy, -0.96); dot(ctx, sp.x, sp.y, 2.3, '#FBBF24', '#5C3A21', 0.7);
+  }
+  isoBox(ctx, P, 0.12, 0.12, -1.16, GRID_SIZE - 0.24, GRID_SIZE - 0.24, 0.66, colors.earth2, dusk);
   isoBox(ctx, P, 0, 0, -0.5, GRID_SIZE, GRID_SIZE, 0.5, colors.earth1, dusk, { topOverride: colors.top });
   ctx.fillStyle = dusk ? '#2B5B44' : '#5F9E54';
   for (let i = 1; i < 11; i += 2.2) {
@@ -498,6 +506,114 @@ export function drawSeagull(ctx, x, y, s = 1) {
 const pick = (val, twin, alt) => (twin && alt !== undefined ? alt : val);
 const shouldShow = (item, twin) => !(((item.only === 'orig' || item.o === 1) && twin) || ((item.only === 'twin' || item.o === 2) && !twin));
 
+const COATS = ['#DC2626', '#2563EB', '#0D9488', '#D97706', '#7C3AED', '#E11D48'];
+function buildAmbientLife(w) {
+  let s = (w.index || 1) * 9301 + 49297;
+  const rnd = () => { s = (s * 48271) % 2147483647; return s / 2147483647; };
+  const boxes = w.items.map((it) => {
+    if (it.k === 'bldg' || it.k === 'box') return [it.x - 0.42, it.y - 0.42, it.x + it.dx + 0.42, it.y + it.dy + 0.42];
+    const r = it.k === 'boat' ? 1.15 : (it.r || 0.65) + 0.4;
+    return [it.x - r, it.y - r, it.x + r, it.y + r];
+  });
+  const inWater = (x, y, m = 0) => (w.waters || []).find((wt) => x >= wt.x - m && x <= wt.x + wt.w + m && y >= wt.y - m && y <= wt.y + wt.d + m);
+  const padAt = (x, y) => (w.pads || []).find((p) => !p.only && !p.o && x >= p.x + 0.2 && x <= p.x + p.w - 0.2 && y >= p.y + 0.2 && y <= p.y + p.d - 0.2);
+  const clearDiffs = (x, y, z, pad = 3) => {
+    for (const r of [0, 2]) {
+      const rp = rotPoint(x, y, r), sp = BASE_P.p(rp.x, rp.y, z);
+      for (const d of w.diffs) {
+        const dp = projectDiff(BASE_P, d, r);
+        if (Math.hypot(sp.x - dp.x, sp.y - dp.y) < Math.max(24, d.r + pad)) return false;
+      }
+    }
+    return true;
+  };
+  const props = [];
+  const canPlace = (x, y, z) => {
+    if (x < 0.5 || x > 11.5 || y < 0.5 || y > 11.5 || inWater(x, y, 0.28)) return false;
+    if (boxes.some(([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1)) return false;
+    if (props.some((p) => Math.hypot(p.x - x, p.y - y) < 0.8)) return false;
+    return clearDiffs(x, y, z);
+  };
+  for (let t = 0; t < 90 && props.filter((p) => p.k === 'person').length < 6; t++) {
+    const x = 0.6 + rnd() * 10.8, y = 0.6 + rnd() * 10.8, pd = padAt(x, y), z = pd ? (pd.z || 0) + (pd.h || 0.12) : 0;
+    if (canPlace(x, y, z + 0.25)) props.push({ k: 'person', x, y, z, col: COATS[t % COATS.length], hat: t % 2 === 0 });
+  }
+  for (let t = 0; t < 50 && props.filter((p) => p.k === 'bench').length < 2; t++) {
+    const x = 0.7 + rnd() * 10.6, y = 0.7 + rnd() * 10.6, pd = padAt(x, y), z = pd ? (pd.z || 0) + (pd.h || 0.12) : 0;
+    if (pd && canPlace(x, y, z + 0.2)) props.push({ k: 'bench', x, y, z, ax: t % 2 === 0 ? 'x' : 'y' });
+  }
+  for (let t = 0; t < 50 && props.filter((p) => p.k === 'hedge').length < 3; t++) {
+    const x = 0.6 + rnd() * 10.8, y = 0.6 + rnd() * 10.8, pd = padAt(x, y), z = pd ? (pd.z || 0) + (pd.h || 0.12) : 0;
+    if (canPlace(x, y, z + 0.2)) props.push({ k: 'hedge', x, y, z, fl: ['#F43F5E', '#FBBF24', '#F472B6'][t % 3] });
+  }
+  for (let t = 0; t < 35 && props.filter((p) => p.k === 'duck').length < 3; t++) {
+    const wt = (w.waters || [])[t % Math.max(1, (w.waters || []).length)];
+    if (!wt) break;
+    const x = wt.x + 0.55 + rnd() * Math.max(0.2, wt.w - 1.1), y = wt.y + 0.55 + rnd() * Math.max(0.2, wt.d - 1.1);
+    const z = -(wt.depth || 0.56) * 0.44;
+    if (!boxes.some(([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1) && clearDiffs(x, y, z, 8)) props.push({ k: 'duck', x, y, z });
+  }
+  for (const it of w.items) {
+    if (!it.only && !it.o && it.k === 'box' && it.dx <= 0.65 && it.dy <= 0.65 && it.dz >= 0.6 && clearDiffs(it.x + it.dx * 0.5, it.y + it.dy * 0.5, (it.z || 0) + it.dz + 0.4, 8)) {
+      props.push({ k: 'smoke', x: it.x + it.dx * 0.5, y: it.y + it.dy * 0.5, z: (it.z || 0) + it.dz + 0.1 });
+    }
+  }
+  for (let t = 0; t < 40 && props.filter((p) => p.k === 'bunting').length < 1; t++) {
+    const x0 = 1.0 + rnd() * 8.2, y0 = 1.0 + rnd() * 8.2, dx = t % 2 === 0 ? 1.8 : 0, dy = t % 2 === 0 ? 0 : 1.8;
+    const x1 = x0 + dx, y1 = y0 + dy, pd0 = padAt(x0, y0), pd1 = padAt(x1, y1);
+    const z = pd0 ? (pd0.z || 0) + (pd0.h || 0.12) : 0;
+    if (pd0 && pd1 && canPlace(x0, y0, z + 0.7) && canPlace(x1, y1, z + 0.7) && clearDiffs((x0 + x1) * 0.5, (y0 + y1) * 0.5, z + 0.75)) {
+      props.push({ k: 'bunting', x: x0, y: y0, x1, y1, z });
+    }
+  }
+  return props;
+}
+
+function drawBuntingObj(ctx, P, x0, y0, x1, y1, z) {
+  const a = P.p(x0, y0, z), ta = P.p(x0, y0, z + 0.85), b = P.p(x1, y1, z), tb = P.p(x1, y1, z + 0.85);
+  lineSeg(ctx, a, ta, '#5C3A21', 1.4); lineSeg(ctx, b, tb, '#5C3A21', 1.4);
+  ctx.strokeStyle = 'rgba(60,42,28,0.55)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(ta.x, ta.y); ctx.quadraticCurveTo((ta.x + tb.x) * 0.5, (ta.y + tb.y) * 0.5 + 7, tb.x, tb.y); ctx.stroke();
+  for (let i = 1; i <= 5; i++) {
+    const t = i / 6, px = ta.x + (tb.x - ta.x) * t, py = ta.y + (tb.y - ta.y) * t + Math.sin(t * Math.PI) * 3.5;
+    poly(ctx, [{ x: px - 2.3, y: py }, { x: px + 2.3, y: py }, { x: px, y: py + 4.8 }], COATS[i % COATS.length], 'rgba(30,24,20,0.3)', 0.5);
+  }
+}
+
+function drawPersonObj(ctx, P, x, y, z, col, hat, dusk) {
+  const sh = P.p(x + 0.08, y + 0.08, z + 0.01);
+  ctx.fillStyle = 'rgba(20,26,44,0.2)'; ctx.beginPath(); ctx.ellipse(sh.x, sh.y, 4.2, 2.2, 0, 0, TAU); ctx.fill();
+  const c = dusk ? mixHex(col, '#1E293B', 0.25) : col;
+  isoBox(ctx, P, x - 0.11, y - 0.11, z, 0.22, 0.22, 0.34, c, dusk);
+  const hd = P.p(x, y, z + 0.44);
+  dot(ctx, hd.x, hd.y, 3.1, '#FDE6C4', 'rgba(38,28,22,0.55)', 0.75);
+  if (hat) dot(ctx, hd.x, hd.y - 2.3, 2.4, '#475569');
+}
+
+function drawBenchObj(ctx, P, x, y, z, ax, dusk) {
+  const dx = ax === 'x' ? 0.55 : 0.24, dy = ax === 'x' ? 0.24 : 0.55;
+  isoBox(ctx, P, x - dx * 0.5, y - dy * 0.5, z, dx, dy, 0.16, '#8B5A3C', dusk);
+  isoBox(ctx, P, x - dx * 0.5, y - dy * 0.5, z + 0.16, ax === 'x' ? dx : 0.07, ax === 'x' ? 0.07 : dy, 0.18, '#6E442A', dusk);
+}
+
+function drawHedgeObj(ctx, P, x, y, z, flCol, dusk) {
+  const pt = P.p(x, y, z + 0.16);
+  const c = dusk ? '#1E5238' : '#3F8F47';
+  dot(ctx, pt.x - 3, pt.y + 1, 4.8, c, 'rgba(30,28,22,0.38)', 0.75);
+  dot(ctx, pt.x + 3, pt.y + 1, 4.6, mixHex(c, '#1C2540', 0.15), 'rgba(30,28,22,0.38)', 0.75);
+  dot(ctx, pt.x, pt.y - 1.5, 5.1, mixHex(c, '#FFFBEB', 0.12), 'rgba(30,28,22,0.35)', 0.75);
+  dot(ctx, pt.x - 2, pt.y - 2, 1.5, flCol); dot(ctx, pt.x + 2.5, pt.y - 1, 1.5, flCol);
+}
+
+function drawDuckObj(ctx, P, x, y, z, dusk, time) {
+  const bob = Math.sin(time * 2.5 + x * 2) * 0.025, p = P.p(x, y, z + bob);
+  ctx.strokeStyle = dusk ? 'rgba(253,224,71,0.32)' : 'rgba(255,255,255,0.55)'; ctx.lineWidth = 0.9;
+  ctx.beginPath(); ctx.ellipse(p.x, p.y + 1.5, 5.2, 2.5, 0, 0, TAU); ctx.stroke();
+  dot(ctx, p.x, p.y, 2.8, dusk ? '#CBD5E1' : '#FFFBEB', 'rgba(38,28,22,0.45)', 0.7);
+  dot(ctx, p.x + 2.2, p.y - 2.1, 1.9, dusk ? '#CBD5E1' : '#FFFBEB', 'rgba(38,28,22,0.45)', 0.7);
+  dot(ctx, p.x + 3.8, p.y - 1.9, 1.1, '#F97316');
+}
+
 export function renderDioramaScene(ctx, world, side, rot, dusk, time, P) {
   const twin = side === 'twin';
   drawBackdrop(ctx, world.palette, dusk, time);
@@ -522,39 +638,39 @@ export function renderDioramaScene(ctx, world, side, rot, dusk, time, P) {
     if (!shouldShow(it, twin)) continue;
     const k = it.k;
     if (k === 'bldg') {
-      const rb = rotBox(it.x, it.y, it.dx, it.dy, rot), z0 = it.z || 0, wallCol = pick(it.c, twin, it.altC), roofCol = pick(it.roof, twin, it.altRoof), rH = it.rh || 0.9;
+      const rb = rotBox(it.x, it.y, it.dx, it.dy, rot), z0 = it.z || 0, wallCol = pick(it.c, twin, it.altC), roofCol = pick(it.roof, twin, it.ar ?? it.altRoof), rH = it.rh || 0.9, rt = it.rt || it.rType;
       pushVol(rb.x, rb.y, z0, rb.x + rb.dx, rb.y + rb.dy, z0 + it.dz + rH, () => {
         if (!it.noShadow) {
           const sh = it.dz * 0.22;
           poly(ctx, [P.p(rb.x + sh, rb.y + sh, z0 + 0.01), P.p(rb.x + rb.dx + sh, rb.y + sh, z0 + 0.01), P.p(rb.x + rb.dx + sh, rb.y + rb.dy + sh, z0 + 0.01), P.p(rb.x + sh, rb.y + rb.dy + sh, z0 + 0.01)], 'rgba(20, 26, 44, 0.16)');
         }
-        isoBox(ctx, P, rb.x, rb.y, z0, rb.dx, rb.dy, it.dz, wallCol, dusk, { courses: it.courses || 3 });
-        if (it.rType === 'pyr') isoRoofPyramid(ctx, P, rb.x, rb.y, z0 + it.dz, rb.dx, rb.dy, rH, roofCol, dusk, pick(it.finial, twin, it.altFinial));
-        else if (it.rType !== 'flat') isoRoofGable(ctx, P, rb.x, rb.y, z0 + it.dz, rb.dx, rb.dy, rH, rotAxis(it.ax || it.axis || 'x', rot), roofCol, wallCol, dusk, 4);
+        isoBox(ctx, P, rb.x, rb.y, z0, rb.dx, rb.dy, it.dz, wallCol, dusk, { courses: it.cs || it.courses || 3 });
+        if (rt === 'pyr' || rt === 'p') isoRoofPyramid(ctx, P, rb.x, rb.y, z0 + it.dz, rb.dx, rb.dy, rH, roofCol, dusk, pick(it.finial, twin, it.af !== undefined ? it.af : it.altFinial));
+        else if (rt !== 'flat' && rt !== 'f') isoRoofGable(ctx, P, rb.x, rb.y, z0 + it.dz, rb.dx, rb.dy, rH, rotAxis(it.ax || it.axis || 'x', rot), roofCol, wallCol, dusk, 4);
         for (const feat of it.f || it.feats || []) {
           if (!shouldShow(feat, twin)) continue;
           const fFace = rotFace(feat.f, rot);
           if (!fFace) continue;
           const rp = rotPoint(feat.x, feat.y, rot);
-          if (feat.t === 'win') drawWallFeature(ctx, P, rp.x, rp.y, z0 + feat.z, feat.w || 0.72, feat.h || 0.68, fFace, pick(feat.glass || '#BAE6FD', twin, feat.altGlass), '#5C3A21', dusk, { lit: true, shutter: pick(feat.shutter, twin, feat.altShutter), flowerBox: feat.flower ? (feat.flowerOnly === 'orig' ? !twin : true) : false, flowerColor: feat.flowerCol });
+          if (feat.t === 'win') drawWallFeature(ctx, P, rp.x, rp.y, z0 + feat.z, feat.w || 0.72, feat.h || 0.68, fFace, pick(feat.gl || feat.glass || '#BAE6FD', twin, feat.ag ?? feat.altGlass), '#5C3A21', dusk, { lit: true, shutter: pick(feat.sh || feat.shutter, twin, feat.as ?? feat.altShutter), flowerBox: (feat.fl || feat.flower) ? ((feat.fo || feat.flowerOnly === 'orig') ? !twin : true) : false, flowerColor: feat.fc || feat.flowerCol });
           else if (feat.t === 'door') drawWallFeature(ctx, P, rp.x, rp.y, z0 + (feat.z || 0), feat.w || 0.68, feat.h || 0.96, fFace, pick(feat.c || '#7C2D12', twin, feat.altC), 'rgba(20,26,38,0.55)', dusk);
           else if (feat.t === 'awn') drawAwningFeature(ctx, P, rp.x, rp.y, z0 + feat.z, feat.w || 1.5, feat.d || 0.56, feat.h || 0.38, fFace, pick(feat.a, twin, feat.altA), feat.b || '#FFFDF5');
           else if (feat.t === 'clock') drawClockFeature(ctx, P, rp.x, rp.y, z0 + feat.z, feat.r || 0.42, fFace, twin && feat.altH !== undefined ? feat.altH : feat.hDeg, twin && feat.altM !== undefined ? feat.altM : feat.mDeg, feat.rim);
         }
       });
     } else if (k === 'cyl') {
-      const rp = rotPoint(it.x, it.y, rot), z0 = it.z || 0, r = it.r || 0.9;
+      const rp = rotPoint(it.x, it.y, rot), z0 = it.z || 0, r = it.r || 0.9, af = it.af !== undefined ? it.af : it.altFinial;
       pushVol(rp.x - r, rp.y - r, z0, rp.x + r, rp.y + r, z0 + it.h + (it.rh || 0), () => {
         isoCylinder(ctx, P, rp.x, rp.y, z0, r, it.h, pick(it.c, twin, it.altC), dusk, pick(it.top, twin, it.altTop));
-        if (it.roof) isoRoofPyramid(ctx, P, rp.x - r, rp.y - r, z0 + it.h, r * 2, r * 2, it.rh || 0.9, pick(it.roof, twin, it.altRoof), dusk, pick(it.finial, twin, it.altFinial));
-        if (it.dome) isoDome(ctx, P, rp.x, rp.y, z0 + it.h, r, it.rh || 1.0, pick(it.dome, twin, it.altDome), dusk, 6, pick(it.finial, twin, it.altFinial));
+        if (it.roof) isoRoofPyramid(ctx, P, rp.x - r, rp.y - r, z0 + it.h, r * 2, r * 2, it.rh || 0.9, pick(it.roof, twin, it.ar ?? it.altRoof), dusk, pick(it.finial, twin, af));
+        if (it.dome) isoDome(ctx, P, rp.x, rp.y, z0 + it.h, r, it.rh || 1.0, pick(it.dome, twin, it.altDome), dusk, 6, pick(it.finial, twin, af));
       });
     } else if (k === 'dome') {
       const rp = rotPoint(it.x, it.y, rot), z0 = it.z || 0, r = it.r || 1.2;
       pushVol(rp.x - r, rp.y - r, z0, rp.x + r, rp.y + r, z0 + (it.h || 1.3), () => isoDome(ctx, P, rp.x, rp.y, z0, r, it.h || 1.3, pick(it.c, twin, it.altC), dusk, it.ribs || 6, pick(it.cap, twin, it.altCap)));
     } else if (k === 'tree') {
       const rp = rotPoint(it.x, it.y, rot), z0 = it.z || 0, r = it.r || 0.72;
-      pushVol(rp.x - r, rp.y - r, z0, rp.x + r, rp.y + r, z0 + (it.th || 0.85) + r * 1.4, () => drawTreeObj(ctx, P, rp.x, rp.y, z0, it.th || 0.85, r, pick(it.c, twin, it.altC), dusk, pick(it.blossom, twin, it.altBlossom)));
+      pushVol(rp.x - r, rp.y - r, z0, rp.x + r, rp.y + r, z0 + (it.th || 0.85) + r * 1.4, () => drawTreeObj(ctx, P, rp.x, rp.y, z0, it.th || 0.85, r, pick(it.c, twin, it.altC), dusk, pick(it.blossom, twin, it.ab !== undefined ? it.ab : it.altBlossom)));
     } else if (k === 'pine') {
       const rp = rotPoint(it.x, it.y, rot), z0 = it.z || 0, r = it.r || 0.62;
       pushVol(rp.x - r, rp.y - r, z0, rp.x + r, rp.y + r, z0 + (it.h || 2.1), () => drawPineObj(ctx, P, rp.x, rp.y, z0, it.h || 2.1, r, pick(it.c, twin, it.altC), dusk, it.snow));
@@ -564,7 +680,7 @@ export function renderDioramaScene(ctx, world, side, rot, dusk, time, P) {
     } else if (k === 'boat') {
       const rp = rotPoint(it.x, it.y, rot), ax = rotAxis(it.axis || 'x', rot), len = it.len || 1.7, w = len * 0.4;
       const lx = (ax === 'x' ? len : w) * 0.5, ly = (ax === 'x' ? w : len) * 0.5;
-      pushVol(rp.x - lx, rp.y - ly, it.z, rp.x + lx, rp.y + ly, it.z + 1.5, () => drawBoatObj(ctx, P, rp.x, rp.y, it.z, len, ax, pick(it.c, twin, it.altC), pick(it.sail, twin, it.altSail), pick(it.cabin, twin, it.altCabin), dusk, time));
+      pushVol(rp.x - lx, rp.y - ly, it.z, rp.x + lx, rp.y + ly, it.z + 1.5, () => drawBoatObj(ctx, P, rp.x, rp.y, it.z, len, ax, pick(it.c, twin, it.altC), pick(it.sail, twin, it.al ?? it.altSail), pick(it.cabin, twin, it.ac !== undefined ? it.ac : it.altCabin), dusk, time));
     } else if (k === 'lantern') {
       const rp = rotPoint(it.x, it.y, rot), z0 = it.z || 0;
       pushVol(rp.x - 0.25, rp.y - 0.25, z0, rp.x + 0.25, rp.y + 0.25, z0 + (it.h || 0.8), () => drawLanternObj(ctx, P, rp.x, rp.y, z0, it.h || 0.8, pick(it.c || '#FDE047', twin, it.altC), dusk, time));
@@ -576,13 +692,32 @@ export function renderDioramaScene(ctx, world, side, rot, dusk, time, P) {
       pushVol(rp.x - 0.2, rp.y - 0.2, z0, rp.x + 0.2, rp.y + 0.2, z0 + (it.h || 0.7), () => drawFlagObj(ctx, P, rp.x, rp.y, z0, it.h || 0.7, pick(it.c, twin, it.altC), time));
     } else if (k === 'box') {
       const rb = rotBox(it.x, it.y, it.dx, it.dy, rot), z0 = it.z || 0;
-      pushVol(rb.x, rb.y, z0, rb.x + rb.dx, rb.y + rb.dy, z0 + it.dz, () => isoBox(ctx, P, rb.x, rb.y, z0, rb.dx, rb.dy, it.dz, pick(it.c, twin, it.altC), dusk, { courses: it.courses, tex: it.tex }));
+      pushVol(rb.x, rb.y, z0, rb.x + rb.dx, rb.y + rb.dy, z0 + it.dz, () => isoBox(ctx, P, rb.x, rb.y, z0, rb.dx, rb.dy, it.dz, pick(it.c, twin, it.altC), dusk, { courses: it.cs || it.courses, tex: it.tex }));
     } else if (k === 'vane') {
       const rp = rotPoint(it.x, it.y, rot);
       pushVol(rp.x - 0.2, rp.y - 0.2, it.z, rp.x + 0.2, rp.y + 0.2, it.z + 1.2, () => drawWindmillVanes(ctx, P, rp.x, rp.y, it.z, it.r || 1.25, pick(it.c, twin, it.altC), time));
     } else if (k === 'custom') {
       const rp = rotPoint(it.x, it.y, rot), z0 = it.z || 0;
       pushVol(rp.x - 0.4, rp.y - 0.4, z0, rp.x + 0.4, rp.y + 0.4, z0 + (it.h || 1.0), () => it.draw(ctx, P, rp.x, rp.y, z0, twin, rot, dusk, time));
+    }
+  }
+  for (const ap of world.ambient || []) {
+    const rp = rotPoint(ap.x, ap.y, rot);
+    if (ap.k === 'person') pushVol(rp.x - 0.14, rp.y - 0.14, ap.z, rp.x + 0.14, rp.y + 0.14, ap.z + 0.55, () => drawPersonObj(ctx, P, rp.x, rp.y, ap.z, ap.col, ap.hat, dusk));
+    else if (ap.k === 'bench') {
+      const ax = rotAxis(ap.ax, rot), dx = ax === 'x' ? 0.28 : 0.14, dy = ax === 'x' ? 0.14 : 0.28;
+      pushVol(rp.x - dx, rp.y - dy, ap.z, rp.x + dx, rp.y + dy, ap.z + 0.35, () => drawBenchObj(ctx, P, rp.x, rp.y, ap.z, ax, dusk));
+    } else if (ap.k === 'hedge') pushVol(rp.x - 0.2, rp.y - 0.2, ap.z, rp.x + 0.2, rp.y + 0.2, ap.z + 0.35, () => drawHedgeObj(ctx, P, rp.x, rp.y, ap.z, ap.fl, dusk));
+    else if (ap.k === 'duck') pushVol(rp.x - 0.15, rp.y - 0.15, ap.z, rp.x + 0.15, rp.y + 0.15, ap.z + 0.2, () => drawDuckObj(ctx, P, rp.x, rp.y, ap.z, dusk, time));
+    else if (ap.k === 'smoke') pushVol(rp.x - 0.1, rp.y - 0.1, ap.z, rp.x + 0.1, rp.y + 0.1, ap.z + 0.8, () => {
+      for (let i = 0; i < 3; i++) {
+        const t = (time * 0.45 + i * 0.33) % 1, sp = P.p(rp.x + Math.sin(t * 4) * 0.1, rp.y, ap.z + t * 0.75);
+        dot(ctx, sp.x, sp.y, 2.2 + t * 2.4, `rgba(255,252,245,${(0.46 * (1 - t)).toFixed(2)})`);
+      }
+    });
+    else if (ap.k === 'bunting') {
+      const rp1 = rotPoint(ap.x1, ap.y1, rot);
+      pushVol(Math.min(rp.x, rp1.x) - 0.1, Math.min(rp.y, rp1.y) - 0.1, ap.z, Math.max(rp.x, rp1.x) + 0.1, Math.max(rp.y, rp1.y) + 0.1, ap.z + 0.9, () => drawBuntingObj(ctx, P, rp.x, rp.y, rp1.x, rp1.y, ap.z));
     }
   }
   for (const v of topoSortIso(vols)) v.draw();
